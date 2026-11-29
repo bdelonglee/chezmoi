@@ -326,6 +326,7 @@ alias cfg-nvim='nvim ~/.config/nvim/init.lua'
 alias cfg-vim='nvim ~/.vimrc'
 alias cfg-aero='nvim ~/.config/aerospace/aerospace.toml'
 alias cfg-wez='nvim ~/.wezterm.lua'
+alias cfg-ghostty='nvim ~/.config/ghostty/config.ghostty'
 
 # ALIAS GLOBAL ------------------------------------------------------------- #
 # permet de piper grep avec seulement G
@@ -486,6 +487,9 @@ path+=("/Users/bdelonglee/.local/bin")
 path=(/opt/homebrew/opt/python@3.12/libexec/bin $path)
 path=(/opt/homebrew/bin $path)
 path=("/Users/bdelonglee/.cargo/bin" $path)
+
+# Ghostty CLI (ghostty +validate-config, +list-themes, ...)
+path+=("/Applications/Ghostty.app/Contents/MacOS")
 
 case ":${PYTHONPATH}:" in
   *":/Users/bdelonglee/Documents/PROJECTS/DEV/PySeqLs:"*) ;;

@@ -1,0 +1,66 @@
+# Ghostty config — ported from ~/.wezterm.lua
+# All options: `ghostty +show-config --default --docs`
+# Reload live with Cmd+Shift+,
+
+# --- Font ---
+font-family = JetBrains Mono
+# font-family = Monaspace Argon NF
+# font-family = MesloLGS Nerd Font Mono
+font-size = 16
+
+# --- Theme --- (closest to WezTerm's "Tokyo Night (Gogh)")
+theme = TokyoNight Night
+# theme = light:TokyoNight Day,dark:TokyoNight Night   # follows macOS light/dark
+
+# --- Window --- (WezTerm: window_decorations = "RESIZE", enable_tab_bar = false)
+macos-titlebar-style = hidden
+window-padding-x = 4
+window-padding-y = 2
+# background-opacity = 0.8
+# background-blur = 10
+
+# --- Keyboard ---
+# Kitty keyboard protocol is always available in Ghostty; no option needed.
+# Cmd+0 / Cmd+= / Cmd+- font sizing are Ghostty defaults.
+# Option acts as Alt/Meta
+macos-option-as-alt = true
+# Shift+Enter -> ESC CR (same as WezTerm SendString "\x1b\r")
+keybind = shift+enter=text:\x1b\r
+# Ctrl+Shift+J/K -> Down/Up arrow
+keybind = ctrl+shift+j=csi:B
+keybind = ctrl+shift+k=csi:A
+
+# --- Quick terminal (drop-down) ---
+# Global: works from any app. Needs Accessibility permission for Ghostty
+# (System Settings > Privacy & Security > Accessibility).
+keybind = global:ctrl+grave_accent=toggle_quick_terminal
+quick-terminal-position = top
+# height,width (percent of screen)
+quick-terminal-size = 60%,100%
+quick-terminal-animation-duration = 0.15
+# Hide it automatically when you click elsewhere
+quick-terminal-autohide = true
+
+# --- Coolnight colorscheme (commented, as in WezTerm) ---
+# foreground = #CBE0F0
+# background = #011423
+# cursor-color = #47FF9C
+# cursor-text = #011423
+# selection-background = #033259
+# selection-foreground = #CBE0F0
+# palette = 0=#214969
+# palette = 1=#E52E2E
+# palette = 2=#44FFB1
+# palette = 3=#FFE073
+# palette = 4=#0FC5ED
+# palette = 5=#a277ff
+# palette = 6=#24EAF7
+# palette = 7=#24EAF7
+# palette = 8=#214969
+# palette = 9=#E52E2E
+# palette = 10=#44FFB1
+# palette = 11=#FFE073
+# palette = 12=#A277FF
+# palette = 13=#a277ff
+# palette = 14=#24EAF7
+# palette = 15=#24EAF7
