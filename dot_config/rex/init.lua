@@ -1,0 +1,34 @@
+-- Rex configuration, migrated from tmux, Ghostty and WezTerm.
+
+-- tmux (~/.config/tmux/tmux.conf), prefix ctrl+a
+rex.bind("ctrl+a>r", "client.config.reload")                          -- tmux.conf:11
+rex.bind("ctrl+a>0", "client.tab.goto", { index = 10 })               -- tmux.conf:55
+rex.bind("ctrl+a>\\", "pane.split", { direction = "right" })          -- tmux.conf:58
+rex.bind("ctrl+a>-", "pane.split", { direction = "down" })            -- tmux.conf:59
+rex.bind("ctrl+a>shift+\\", "pane.split", { direction = "right" })    -- tmux.conf:60
+rex.bind("ctrl+a>shift+-", "pane.split", { direction = "down" })      -- tmux.conf:61
+rex.bind("ctrl+a>ctrl+a", "pane.send_key", { key = "ctrl+a" })        -- tmux.conf:66
+rex.bind("ctrl+a>left", "pane.resize", { amount = 7, direction = "left" })   -- tmux.conf:70
+rex.bind("ctrl+a>down", "pane.resize", { amount = 5, direction = "down" })   -- tmux.conf:71
+rex.bind("ctrl+a>up", "pane.resize", { amount = 5, direction = "up" })       -- tmux.conf:72
+rex.bind("ctrl+a>right", "pane.resize", { amount = 5, direction = "right" }) -- tmux.conf:73
+rex.bind("ctrl+a>enter", "pane.move_to_new_tab")                      -- tmux.conf:76
+rex.bind("ctrl+a>,", "client.tab.rename")                             -- tmux.conf:84
+rex.bind("ctrl+a>shift+4", "session.rename")                          -- tmux.conf:86
+rex.bind("ctrl+a>alt+-", "pane.balance")                              -- tmux.conf:129
+rex.bind("ctrl+a>alt+\\", "pane.balance")                             -- tmux.conf:130
+
+-- Repeat mode for tmux's bind -r bindings: ctrl+a then ctrl+r enters, enter or escape leaves.
+rex.mode("repeat", { exclusive = true })
+rex.bind("ctrl+a>ctrl+r", "client.mode.enter", { name = "repeat" })
+rex.bind("repeat/enter", "client.mode.exit")
+rex.bind("repeat/escape", "client.mode.exit")
+rex.bind("repeat/left", "pane.resize", { amount = 7, direction = "left" })   -- tmux.conf:70
+rex.bind("repeat/down", "pane.resize", { amount = 5, direction = "down" })   -- tmux.conf:71
+rex.bind("repeat/up", "pane.resize", { amount = 5, direction = "up" })       -- tmux.conf:72
+rex.bind("repeat/right", "pane.resize", { amount = 5, direction = "right" }) -- tmux.conf:73
+
+-- Ghostty (~/.config/ghostty/config.ghostty); won over WezTerm on these keys
+rex.bind("ctrl+shift+j", "pane.send_key", { key = "down" })           -- config.ghostty:30 csi:B
+rex.bind("ctrl+shift+k", "pane.send_key", { key = "up" })             -- config.ghostty:31 csi:A
+

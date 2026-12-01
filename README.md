@@ -22,6 +22,8 @@ usual locations.
 - `~/.wezterm.lua`
 - `~/.config/starship.toml`
 - `~/.config/mytools/`
+- `~/.config/rex/` (`init.lua`, plus a templated `.luarc.json` pointing LuaLS
+  at the `rex-types` definitions installed by lazy.nvim from the nvim repo)
 - `~/.config/cheatsheet/` (shortcut reference pages for `right⌘+/` in
   Karabiner — see the karabiner repo's README)
 
