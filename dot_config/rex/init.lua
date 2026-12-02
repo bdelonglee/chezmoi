@@ -32,3 +32,13 @@ rex.bind("repeat/right", "pane.resize", { amount = 5, direction = "right" }) -- 
 rex.bind("ctrl+shift+j", "pane.send_key", { key = "down" })           -- config.ghostty:30 csi:B
 rex.bind("ctrl+shift+k", "pane.send_key", { key = "up" })             -- config.ghostty:31 csi:A
 
+
+-- rex-navigator.nvim companion: ctrl+h/j/k/l move between Rex panes, and are
+-- forwarded to Neovim when it runs in the pane (plugin installed by lazy.nvim).
+local nav_ok, nav_err = pcall(function()
+  local data = os.getenv("XDG_DATA_HOME") or (os.getenv("HOME") .. "/.local/share")
+  dofile(data .. "/nvim/lazy/rex-navigator.nvim/rex/navigator.lua").setup()
+end)
+if not nav_ok then
+  rex.log("warn", "rex-navigator not loaded: " .. tostring(nav_err))
+end
