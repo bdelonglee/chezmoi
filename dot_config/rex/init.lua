@@ -126,6 +126,7 @@ rex.action{
       anchor_id = anchor,
       direction = args.direction == "right" and "horizontal" or "vertical",
       side = "after",
+      ratio = 0.7, -- existing panes keep 70%, the new pane gets 30%
       focus = true,
       layout = rex.layout.block{ flavor = "com.superlogical.terminal.shell", options = { cwd = cwd } },
     }
