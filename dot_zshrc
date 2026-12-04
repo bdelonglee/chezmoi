@@ -486,6 +486,9 @@ path+=("/Users/bdelonglee/.local/bin")
 # Clean python 3 install
 path=(/opt/homebrew/opt/python@3.12/libexec/bin $path)
 path=(/opt/homebrew/bin $path)
+# Rust toolchain via Homebrew's rustup (keg-only: cargo/rustc/rustfmt proxies live here)
+path=(/opt/homebrew/opt/rustup/bin $path)
+# Binaries installed with `cargo install`
 path=("/Users/bdelonglee/.cargo/bin" $path)
 
 # Ghostty CLI (ghostty +validate-config, +list-themes, ...)
