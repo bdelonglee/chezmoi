@@ -122,15 +122,17 @@ rex.action{
     local p = rex.block.call(TERMINAL, "process", { block_id = ctx.block_id })
     local cwd = p and p.foreground and p.foreground.cwd or nil
 
-    local _, serr = rex.session.new_split{
+    local res, serr = rex.session.new_split{
       anchor_id = anchor,
       direction = args.direction == "right" and "horizontal" or "vertical",
       side = "after",
-      ratio = 0.7, -- existing panes keep 70%, the new pane gets 30%
+      -- Existing panes keep 70%, the new pane gets 30%. Needs the app's
+      -- Settings > Interface > Autobalance Splits off, which evens panes out.
+      ratio = 0.7,
       focus = true,
       layout = rex.layout.block{ flavor = "com.superlogical.terminal.shell", options = { cwd = cwd } },
     }
-    if serr then error("split: " .. tostring(serr)) end
+    if not res then error("split: " .. tostring(serr)) end
   end,
 }
 rex.bind("ctrl+a>shift+-", "split_full", { direction = "down" })    -- ctrl+a _ : full-width pane below
