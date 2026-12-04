@@ -1,0 +1,108 @@
+# Homebrew packages for this setup -> ~/.Brewfile
+#
+# Installed automatically by run_onchange_before_01-brew-bundle.sh.tmpl on
+# `chezmoi apply` (re-runs whenever this file changes).
+#
+#   brew bundle check --global      # anything missing?
+#   brew bundle cleanup --global    # list installed packages not in here
+#   brew bundle dump --global --force   # regenerate from what's installed (then re-curate)
+
+# --------------------------------------------------------------------- taps --
+tap "felixkratz/formulae", "https://github.com/FelixKratz/homebrew-formulae"
+tap "gromgit/brewtils", trusted: true
+tap "morantron/tmux-fingers", trusted: true
+tap "nikitabobko/tap", trusted: true
+
+# -------------------------------------------------------- shell & terminal --
+brew "tmux"                                   # Terminal multiplexer
+brew "morantron/tmux-fingers/tmux-fingers"    # tmux plugin: copy hints
+brew "zsh-autosuggestions"                    # sourced in .zshrc
+brew "zsh-syntax-highlighting"                # sourced in .zshrc
+brew "carapace"                               # Multi-shell argument completer
+brew "zoxide"                                 # Smarter cd
+brew "fzf"                                    # Fuzzy finder
+brew "fastfetch"                              # System info
+
+# ------------------------------------------------------------------ editors --
+brew "neovim"
+brew "vim"
+brew "tree-sitter-cli"                        # nvim-treesitter parser builds
+brew "luarocks"                               # Lua package manager
+
+# --------------------------------------------------- files, search & text --
+brew "eza"                                    # ls replacement (aliased in .zshrc)
+brew "lsd"                                    # ls with icons (tmux-sessionx preview)
+brew "bat"                                    # cat with syntax highlighting
+brew "tree"                                   # Directory trees
+brew "fd"                                     # find replacement
+brew "ripgrep"                                # rg
+brew "ripgrep-all"                            # rg for PDFs, archives, docs...
+brew "sd"                                     # sed-like find & replace
+brew "awk"
+brew "jq"                                     # JSON processor
+brew "fdupes"                                 # Find duplicate files
+brew "superfile"                              # TUI file manager (spf)
+brew "rsync"
+brew "chezmoi"                                # Dotfiles
+
+# ---------------------------------------------------------------------- git --
+brew "lazygit"
+brew "diff-so-fancy"
+
+# ---------------------------------------------------------- system monitor --
+brew "htop"
+brew "btop"
+brew "bandwhich"                              # Per-process bandwidth (sudo)
+brew "duf"                                    # df replacement
+brew "ncdu"                                   # Disk usage explorer
+brew "lsof"
+brew "mole"                                   # Mac cleanup
+brew "gromgit/brewtils/taproom"               # Homebrew TUI
+
+# ------------------------------------------------------- dev & languages --
+brew "python@3.12"
+brew "pipx"
+brew "ruff"                                   # Python linter
+brew "node"
+brew "rustup"                                 # Rust toolchain (PATH set in .zshrc)
+brew "cmake"
+brew "pkgconf"                                # pkg-config, for source builds
+
+# ---------------------------------------------------- media, docs & images --
+brew "imagemagick"                            # snacks.image conversions
+brew "ghostscript"                            # snacks.image PDF rendering
+brew "tectonic"                               # snacks.image LaTeX math
+brew "openimageio"
+brew "ffmpeg"                                 # also used by yt-dlp to merge streams
+brew "exiftool"
+brew "yt-dlp"
+
+# ------------------------------------------------------------------- macOS --
+brew "felixkratz/formulae/borders", trusted: true      # Window borders (brew service)
+brew "felixkratz/formulae/sketchybar", trusted: true   # Status bar (currently off)
+brew "ical-buddy"                             # Calendar CLI (tmux meetings module)
+
+# -------------------------------------------------------------------- toys --
+brew "cmatrix"
+brew "genact"
+brew "utimer"
+
+# -------------------------------------------------------------------- apps --
+cask "nikitabobko/tap/aerospace"              # Tiling window manager
+cask "alt-tab"
+cask "betterdisplay"
+cask "linearmouse"
+cask "thaw"                                   # Menu bar manager
+cask "ghostty"
+cask "wezterm"
+cask "flowvision"                             # Image viewer
+cask "sf-symbols"
+cask "qlmarkdown"                             # Quick Look: Markdown
+cask "syntax-highlight"                       # Quick Look: source files
+cask "font-hack-nerd-font"
+cask "font-meslo-lg-nerd-font"
+
+# --------------------------------------------------------------- npm globals --
+npm "neovim"                                  # nvim node provider
+npm "@mermaid-js/mermaid-cli"                 # mmdc, snacks.image Mermaid diagrams
+npm "@ayoisaiah/f2"                           # Batch file renamer

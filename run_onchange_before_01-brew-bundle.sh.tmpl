@@ -1,0 +1,21 @@
+#!/bin/bash
+# Install everything listed in the Brewfile. chezmoi re-runs this script
+# whenever the Brewfile changes, thanks to the hash below.
+# Brewfile hash: {{ include "dot_Brewfile" | sha256sum }}
+set -e
+
+eval "$(/opt/homebrew/bin/brew shellenv)"
+
+# Read the Brewfile from the source dir: "before" scripts run before
+# chezmoi writes ~/.Brewfile.
+brew bundle --file={{ joinPath .chezmoi.sourceDir "dot_Brewfile" | quote }}
+
+# Python neovim provider (Homebrew's Python is externally managed: PEP 668).
+# PYTHONPATH is unset: pip scans it, and macOS privacy (TCC) may block
+# access to folders like ~/Documents from chezmoi.
+env -u PYTHONPATH "$(brew --prefix python@3.12)/bin/python3.12" -m pip install --quiet --upgrade \
+  --break-system-packages pynvim
+
+# Rust toolchain for rustup (Homebrew's rustup ships without one)
+"$(brew --prefix rustup)/bin/rustup" toolchain install stable --profile default
+"$(brew --prefix rustup)/bin/rustup" default stable
