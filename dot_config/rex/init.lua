@@ -28,6 +28,27 @@ rex.bind("repeat/down", "pane.resize", { amount = 5, direction = "down" })   -- 
 rex.bind("repeat/up", "pane.resize", { amount = 5, direction = "up" })       -- tmux.conf:72
 rex.bind("repeat/right", "pane.resize", { amount = 5, direction = "right" }) -- tmux.conf:73
 
+-- Last session (tmux's prefix + L / switch-client -l): jump back and forth
+-- between the current session and the one used before it. Uses the server's
+-- focus history, so it also follows switches made from the sidebar or picker.
+rex.action{
+  name = "session_last",
+  title = "Go to Last Session",
+  category = "Session",
+  keywords = "last previous recent alternate toggle back session switch-client",
+  run = function(ctx)
+    local r, err = rex.call("focus_history.reverse", { not_session_id = ctx.session_id })
+    if not r then
+      error("focus history unavailable: " .. tostring(err))
+    end
+    if not r.reversed then
+      return false -- no other session in the focus history yet
+    end
+    rex.client.queue("session.select", { session_id = r.session_id, window_id = r.window_id })
+  end,
+}
+rex.bind("ctrl+a>shift+l", "session_last")
+
 -- Ghostty (~/.config/ghostty/config.ghostty); won over WezTerm on these keys
 rex.bind("ctrl+shift+j", "pane.send_key", { key = "down" })           -- config.ghostty:30 csi:B
 rex.bind("ctrl+shift+k", "pane.send_key", { key = "up" })             -- config.ghostty:31 csi:A
