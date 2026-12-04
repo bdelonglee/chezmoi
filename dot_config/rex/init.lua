@@ -50,6 +50,14 @@ rex.action{
 rex.bind("ctrl+a>shift+l", "session_last")
 rex.bind("cmd+shift+l", "session_last")
 
+-- Scroll the focused pane's scrollback without entering copy mode (vim-like).
+-- Full-screen programs (nvim, pi, btop...) use the alternate screen, which has
+-- no scrollback: scroll those with the program's own keys.
+rex.bind("cmd+shift+u", "client.scroll.pages", { count = -0.5 })  -- half page up
+rex.bind("cmd+shift+d", "client.scroll.pages", { count = 0.5 })   -- half page down
+rex.bind("cmd+shift+k", "client.scroll.lines", { count = -3 })    -- 3 lines up
+rex.bind("cmd+shift+j", "client.scroll.lines", { count = 3 })     -- 3 lines down
+
 -- Ghostty (~/.config/ghostty/config.ghostty); won over WezTerm on these keys
 rex.bind("ctrl+shift+j", "pane.send_key", { key = "down" })           -- config.ghostty:30 csi:B
 rex.bind("ctrl+shift+k", "pane.send_key", { key = "up" })             -- config.ghostty:31 csi:A
