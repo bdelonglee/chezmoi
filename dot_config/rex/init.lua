@@ -48,6 +48,7 @@ rex.action{
   end,
 }
 rex.bind("ctrl+a>shift+l", "session_last")
+rex.bind("cmd+shift+l", "session_last")
 
 -- Ghostty (~/.config/ghostty/config.ghostty); won over WezTerm on these keys
 rex.bind("ctrl+shift+j", "pane.send_key", { key = "down" })           -- config.ghostty:30 csi:B
