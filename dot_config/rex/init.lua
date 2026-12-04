@@ -3,8 +3,8 @@
 -- tmux (~/.config/tmux/tmux.conf), prefix ctrl+a
 rex.bind("ctrl+a>r", "client.config.reload")                          -- tmux.conf:11
 rex.bind("ctrl+a>0", "client.tab.goto", { index = 10 })               -- tmux.conf:55
-rex.bind("ctrl+a>\\", "pane.split", { direction = "right" })          -- tmux.conf:58
-rex.bind("ctrl+a>-", "pane.split", { direction = "down" })            -- tmux.conf:59
+rex.bind("ctrl+a>\\", "split_balanced", { direction = "right" })          -- tmux.conf:58
+rex.bind("ctrl+a>-", "split_balanced", { direction = "down" })            -- tmux.conf:59
 -- tmux.conf:60-61 (ctrl+a | and ctrl+a _) now split the whole tab: see split_full below.
 rex.bind("ctrl+a>ctrl+a", "pane.send_key", { key = "ctrl+a" })        -- tmux.conf:66
 rex.bind("ctrl+a>left", "pane.resize", { amount = 7, direction = "left" })   -- tmux.conf:70
@@ -89,6 +89,27 @@ rex.bind("cmd+shift+u", "scroll_smart", { unit = "page", count = -0.5 }) -- half
 rex.bind("cmd+shift+d", "scroll_smart", { unit = "page", count = 0.5 })  -- half page down
 rex.bind("cmd+shift+k", "scroll_smart", { unit = "line", count = -3 })   -- 3 lines up
 rex.bind("cmd+shift+j", "scroll_smart", { unit = "line", count = 3 })    -- 3 lines down
+
+-- Normal split + balance. The app's Autobalance Splits setting is off (so
+-- split_full below keeps its 30%), so normal splits balance explicitly.
+-- Closing a pane doesn't rebalance: ctrl+a alt+- balances by hand.
+rex.action{
+  name = "split_balanced",
+  title = "Split Pane and Balance",
+  category = "Pane",
+  keywords = "split balance even equalize pane",
+  args = { direction = "string" }, -- right, down, left, up, auto
+  run = function(_, args)
+    rex.client.queue("pane.split", { direction = args.direction })
+    rex.client.queue("pane.balance")
+  end,
+}
+rex.bind("cmd+shift+left", "split_balanced", { direction = "left" })
+rex.bind("cmd+shift+right", "split_balanced", { direction = "right" })
+rex.bind("cmd+shift+up", "split_balanced", { direction = "up" })
+rex.bind("cmd+shift+down", "split_balanced", { direction = "down" })
+rex.bind("cmd+d", "split_balanced", { direction = "right" })
+rex.bind("cmd+enter", "split_balanced", { direction = "auto" })
 
 -- Full-tab split (like tmux's split-window -f): the new pane goes beside the
 -- whole tab, not just the focused pane. E.g. two panes side by side +
