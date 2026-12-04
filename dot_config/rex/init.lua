@@ -5,8 +5,7 @@ rex.bind("ctrl+a>r", "client.config.reload")                          -- tmux.co
 rex.bind("ctrl+a>0", "client.tab.goto", { index = 10 })               -- tmux.conf:55
 rex.bind("ctrl+a>\\", "pane.split", { direction = "right" })          -- tmux.conf:58
 rex.bind("ctrl+a>-", "pane.split", { direction = "down" })            -- tmux.conf:59
-rex.bind("ctrl+a>shift+\\", "pane.split", { direction = "right" })    -- tmux.conf:60
-rex.bind("ctrl+a>shift+-", "pane.split", { direction = "down" })      -- tmux.conf:61
+-- tmux.conf:60-61 (ctrl+a | and ctrl+a _) now split the whole tab: see split_full below.
 rex.bind("ctrl+a>ctrl+a", "pane.send_key", { key = "ctrl+a" })        -- tmux.conf:66
 rex.bind("ctrl+a>left", "pane.resize", { amount = 7, direction = "left" })   -- tmux.conf:70
 rex.bind("ctrl+a>down", "pane.resize", { amount = 5, direction = "down" })   -- tmux.conf:71
@@ -90,6 +89,51 @@ rex.bind("cmd+shift+u", "scroll_smart", { unit = "page", count = -0.5 }) -- half
 rex.bind("cmd+shift+d", "scroll_smart", { unit = "page", count = 0.5 })  -- half page down
 rex.bind("cmd+shift+k", "scroll_smart", { unit = "line", count = -3 })   -- 3 lines up
 rex.bind("cmd+shift+j", "scroll_smart", { unit = "line", count = 3 })    -- 3 lines down
+
+-- Full-tab split (like tmux's split-window -f): the new pane goes beside the
+-- whole tab, not just the focused pane. E.g. two panes side by side +
+-- ctrl+a _ -> a new full-width pane below both. Starts in the focused pane's
+-- directory. (ctrl+a - and ctrl+a \ still split only the focused pane.)
+rex.action{
+  name = "split_full",
+  title = "Split Whole Tab",
+  category = "Pane",
+  keywords = "split full width height whole tab window root global below right",
+  args = { direction = "string" }, -- "down" or "right"
+  run = function(ctx, args)
+    local view, err = rex.session.view{}
+    if not view then error("session view: " .. tostring(err)) end
+
+    -- Root of the tiled layout of the tab that holds the focused pane.
+    local root
+    for _, w in ipairs(view.windows or {}) do
+      local tiled, has_block = nil, false
+      for _, layer in ipairs(w.layers or {}) do
+        if layer.kind == "tiled" then tiled = layer end
+        for _, b in ipairs(layer.blocks or {}) do
+          if b.block_id == ctx.block_id then has_block = true end
+        end
+      end
+      if has_block and tiled then root = tiled.layout end
+    end
+    if not root then error("focused pane not found in a tab") end
+    local anchor = (root.split and root.split.split_id) or root.block_id
+
+    local p = rex.block.call(TERMINAL, "process", { block_id = ctx.block_id })
+    local cwd = p and p.foreground and p.foreground.cwd or nil
+
+    local _, serr = rex.session.new_split{
+      anchor_id = anchor,
+      direction = args.direction == "right" and "horizontal" or "vertical",
+      side = "after",
+      focus = true,
+      layout = rex.layout.block{ flavor = "com.superlogical.terminal.shell", options = { cwd = cwd } },
+    }
+    if serr then error("split: " .. tostring(serr)) end
+  end,
+}
+rex.bind("ctrl+a>shift+-", "split_full", { direction = "down" })    -- ctrl+a _ : full-width pane below
+rex.bind("ctrl+a>shift+\\", "split_full", { direction = "right" })  -- ctrl+a | : full-height pane on the right
 
 -- Ghostty (~/.config/ghostty/config.ghostty); won over WezTerm on these keys
 rex.bind("ctrl+shift+j", "pane.send_key", { key = "down" })           -- config.ghostty:30 csi:B
