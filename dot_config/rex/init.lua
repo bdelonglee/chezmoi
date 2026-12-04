@@ -50,13 +50,46 @@ rex.action{
 rex.bind("ctrl+a>shift+l", "session_last")
 rex.bind("cmd+shift+l", "session_last")
 
--- Scroll the focused pane's scrollback without entering copy mode (vim-like).
--- Full-screen programs (nvim, pi, btop...) use the alternate screen, which has
--- no scrollback: scroll those with the program's own keys.
-rex.bind("cmd+shift+u", "client.scroll.pages", { count = -0.5 })  -- half page up
-rex.bind("cmd+shift+d", "client.scroll.pages", { count = 0.5 })   -- half page down
-rex.bind("cmd+shift+k", "client.scroll.lines", { count = -3 })    -- 3 lines up
-rex.bind("cmd+shift+j", "client.scroll.lines", { count = 3 })     -- 3 lines down
+-- Scroll the focused pane without entering copy mode (vim-like).
+-- Shells: scroll Rex's scrollback. pi (full screen, no scrollback): send pi
+-- its own transcript-scroll keys, bound in ~/.pi/agent/keybindings.json
+-- (shift+pageUp/pageDown = half page, shift+up/down = one line).
+-- Other full-screen programs (nvim...) have no scrollback: nothing happens.
+local TERMINAL = "com.superlogical.terminal"
+
+local function focused_is_pi(ctx)
+  local p = rex.block.call(TERMINAL, "process", { block_id = ctx.block_id })
+  local fg = p and p.foreground
+  return fg ~= nil and (fg.argv0 == "pi" or fg.name == "pi")
+end
+
+rex.action{
+  name = "scroll_smart",
+  title = "Scroll Pane (or pi transcript)",
+  category = "Pane",
+  keywords = "scroll half page line up down scrollback pi transcript",
+  args = { unit = "string", count = "number" }, -- unit: "page" or "line"
+  run = function(ctx, args)
+    local up = args.count < 0
+    if focused_is_pi(ctx) then
+      if args.unit == "page" then
+        rex.client.queue("pane.send_key", { key = up and "shift+pageup" or "shift+pagedown" })
+      else
+        for _ = 1, math.abs(args.count) do
+          rex.client.queue("pane.send_key", { key = up and "shift+up" or "shift+down" })
+        end
+      end
+    elseif args.unit == "page" then
+      rex.client.queue("client.scroll.pages", { count = args.count })
+    else
+      rex.client.queue("client.scroll.lines", { count = args.count })
+    end
+  end,
+}
+rex.bind("cmd+shift+u", "scroll_smart", { unit = "page", count = -0.5 }) -- half page up
+rex.bind("cmd+shift+d", "scroll_smart", { unit = "page", count = 0.5 })  -- half page down
+rex.bind("cmd+shift+k", "scroll_smart", { unit = "line", count = -3 })   -- 3 lines up
+rex.bind("cmd+shift+j", "scroll_smart", { unit = "line", count = 3 })    -- 3 lines down
 
 -- Ghostty (~/.config/ghostty/config.ghostty); won over WezTerm on these keys
 rex.bind("ctrl+shift+j", "pane.send_key", { key = "down" })           -- config.ghostty:30 csi:B
