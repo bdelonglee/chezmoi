@@ -183,19 +183,33 @@ local function dirname(path)
   return path:match("^(.*)/[^/]*$") or path
 end
 
--- Open a new pane to the right of the current one and focus it. The server's
--- focus = true alone isn't enough: when the palette closes, the app puts focus
--- back on the pane it came from. A queued app action runs after that, and the
--- new pane is always directly to the right.
+-- The rex CLI, to change focus from a background command.
+local REX_CLI = (os.getenv("REX_BIN_DIR") and (os.getenv("REX_BIN_DIR") .. "/rex"))
+  or (os.getenv("HOME") .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex")
+
+-- Open a new pane to the right of the current one and focus it. focus = true
+-- alone isn't enough: when the palette closes after a choice, the app puts
+-- focus back on the pane it was opened from. So a background command focuses
+-- the new pane again once the palette has closed.
 local function split_right(ctx, options)
-  rex.session.new_split{
+  local res = rex.session.new_split{
     anchor_id = ctx.block_id,
     direction = "horizontal",
     side = "after",
     focus = true,
     layout = rex.layout.block{ flavor = "com.superlogical.terminal.shell", options = options },
   }
-  rex.client.queue("pane.focus", { direction = "right" })
+  local new = res and res.block_ids and res.block_ids[1]
+  if not new then return end
+  -- $0 = rex CLI, $1 = session, $2 = JSON args, $3 = new block id.
+  rex.exec.start({ "sh", "-c", [[
+    sleep 0.4
+    "$0" api call -s "$1" session.focus_block "$2" >/dev/null 2>&1
+    # DEBUG: which pane is focused a second later
+    sleep 1
+    f=$("$0" api call -s "$1" session.view '{}' | grep -o "\"focused_block_id\":\"[^\"]*$3\"" | head -1)
+    echo "$(date +%T) new=$3 focused_new=${f:+yes}" >> /tmp/fingers_focus.log
+  ]], REX_CLI, ctx.session_id, rex.json.encode({ block_id = new }), new }, { detach = true })
 end
 
 -- Run a command in a new pane to the right of the current one.
