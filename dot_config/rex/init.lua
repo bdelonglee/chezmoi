@@ -99,8 +99,30 @@ rex.action{
   category = "Pane",
   keywords = "split balance even equalize pane",
   args = { direction = "string" }, -- right, down, left, up, auto
-  run = function(_, args)
-    rex.client.queue("pane.split", { direction = args.direction })
+  run = function(ctx, args)
+    -- Split on the server first (done when the call returns), then let the app
+    -- balance. Queuing the app's pane.split + pane.balance doesn't work: the
+    -- app splits asynchronously, so balance ran before the new pane existed.
+    local dir = args.direction
+    if dir == "auto" then
+      -- Best fit: split along the pane's longer side (in pixels).
+      local s = rex.block.call(TERMINAL, "size", { block_id = ctx.block_id }) or {}
+      local w = (s.columns or 1) * (s.cell_width_px or 1)
+      local h = (s.rows or 1) * (s.cell_height_px or 1)
+      dir = (w >= h) and "right" or "down"
+    end
+
+    local p = rex.block.call(TERMINAL, "process", { block_id = ctx.block_id })
+    local cwd = p and p.foreground and p.foreground.cwd or nil
+
+    local _, err = rex.session.new_split{
+      anchor_id = ctx.block_id,
+      direction = (dir == "left" or dir == "right") and "horizontal" or "vertical",
+      side = (dir == "left" or dir == "up") and "before" or "after",
+      focus = true,
+      layout = rex.layout.block{ flavor = "com.superlogical.terminal.shell", options = { cwd = cwd } },
+    }
+    if err then error("split: " .. tostring(err)) end
     rex.client.queue("pane.balance")
   end,
 }
