@@ -90,6 +90,50 @@ rex.bind("cmd+shift+d", "scroll_smart", { unit = "page", count = 0.5 })  -- half
 rex.bind("cmd+shift+k", "scroll_smart", { unit = "line", count = -3 })   -- 3 lines up
 rex.bind("cmd+shift+j", "scroll_smart", { unit = "line", count = 3 })    -- 3 lines down
 
+-- Balance a tab on the server: every pane gets an equal share along each
+-- split's direction. (The app's pane.balance can't be used right after a split:
+-- it works on the app's copy of the layout, which doesn't have the new pane yet.)
+-- Weight of a subtree along a direction: a pane = 1, a split in that direction
+-- = sum of both halves, a split across it = the larger half.
+local function weight(node, dir)
+  if not node.split then return 1 end
+  local a, b = weight(node.split.before, dir), weight(node.split.after, dir)
+  if node.split.direction == dir then return a + b end
+  return math.max(a, b)
+end
+
+local function first_block(node)
+  if node.block_id then return node.block_id end
+  return first_block(node.split.before)
+end
+
+local function balance_node(node)
+  if not node.split then return end
+  local s = node.split
+  local a, b = weight(s.before, s.direction), weight(s.after, s.direction)
+  rex.session.resize_pane{
+    direction = s.direction,
+    before_block_id = first_block(s.before),
+    after_block_id = first_block(s.after),
+    ratio = a / (a + b),
+  }
+  balance_node(s.before)
+  balance_node(s.after)
+end
+
+local function balance_tab_of(block_id)
+  local view = rex.session.view{}
+  for _, w in ipairs(view and view.windows or {}) do
+    for _, layer in ipairs(w.layers or {}) do
+      if layer.kind == "tiled" then
+        for _, b in ipairs(layer.blocks or {}) do
+          if b.block_id == block_id then return balance_node(layer.layout) end
+        end
+      end
+    end
+  end
+end
+
 -- Normal split + balance. The app's Autobalance Splits setting is off (so
 -- split_full below keeps its 30%), so normal splits balance explicitly.
 -- Closing a pane doesn't rebalance: ctrl+a alt+- balances by hand.
@@ -115,15 +159,15 @@ rex.action{
     local p = rex.block.call(TERMINAL, "process", { block_id = ctx.block_id })
     local cwd = p and p.foreground and p.foreground.cwd or nil
 
-    local _, err = rex.session.new_split{
+    local res, err = rex.session.new_split{
       anchor_id = ctx.block_id,
       direction = (dir == "left" or dir == "right") and "horizontal" or "vertical",
       side = (dir == "left" or dir == "up") and "before" or "after",
       focus = true,
       layout = rex.layout.block{ flavor = "com.superlogical.terminal.shell", options = { cwd = cwd } },
     }
-    if err then error("split: " .. tostring(err)) end
-    rex.client.queue("pane.balance")
+    if not res then error("split: " .. tostring(err)) end
+    balance_tab_of(res.block_ids[1])
   end,
 }
 rex.bind("cmd+shift+left", "split_balanced", { direction = "left" })
