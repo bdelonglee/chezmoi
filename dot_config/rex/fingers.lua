@@ -78,20 +78,25 @@ local function scan_token(tok, add)
   end
 end
 
--- Visible lines of the focused pane, bottom first.
-local function visible_lines(block_id)
+-- How far back in the pane's history to look. Rex doesn't tell where the
+-- app is scrolled to, so scan the screen plus recent history, newest first.
+local MAX_LINES = 2000
+
+-- Recent lines of the pane, bottom first, and how many of them are on screen.
+local function recent_lines(block_id)
   local fmt = rex.block.call(TERMINAL, "format", { block_id = block_id, format = "text", trim = true, unwrap = true })
   local size = rex.block.call(TERMINAL, "size", { block_id = block_id }) or {}
   local lines = {}
   for line in ((fmt and fmt.content) or ""):gmatch("[^\n]*") do
     lines[#lines + 1] = line
   end
-  local rows = size.rows or #lines
+  -- Drop empty lines at the end (below the prompt).
+  while #lines > 0 and lines[#lines] == "" do lines[#lines] = nil end
   local out = {}
-  for i = #lines, math.max(1, #lines - rows + 1), -1 do
+  for i = #lines, math.max(1, #lines - MAX_LINES + 1), -1 do
     out[#out + 1] = lines[i]
   end
-  return out
+  return out, size.rows or #out
 end
 
 -- Shorten a folder for display: ~ for home, and "…" in the middle if long,
@@ -119,17 +124,21 @@ local function display(kind, text, context)
   return text, context
 end
 
--- Matches in a list of lines (bottom first), as picker items.
-function M.scan_lines(lines)
+-- Matches in a list of lines (bottom first), as picker items. Lines past
+-- `screen_rows` are above the screen: marked with an arrow.
+function M.scan_lines(lines, screen_rows)
+  screen_rows = screen_rows or #lines
   local items, seen = {}, {}
-  for _, line in ipairs(lines) do
+  for n, line in ipairs(lines) do
+    local above = n > screen_rows
     local context = line:gsub("^%s+", ""):sub(1, 100)
     for tok in line:gmatch("[^%s|]+") do
       scan_token(tok, function(kind, text)
         if seen[text] then return end
         seen[text] = true
         local title, subtitle = display(kind, text, context)
-        items[#items + 1] = { id = text, title = title, subtitle = subtitle, detail = kind, icon = ICONS[kind] }
+        items[#items + 1] = { id = text, title = title, subtitle = subtitle, icon = ICONS[kind],
+          detail = above and (kind .. " ↑") or kind, kind = kind }
       end)
     end
   end
@@ -138,12 +147,17 @@ end
 
 -- Show the matches and return the chosen item (with its kind), or nil.
 local function pick_match(ctx, title)
-  local items = M.scan_lines(visible_lines(ctx.block_id))
+  local items = M.scan_lines(recent_lines(ctx.block_id))
   if #items == 0 then
-    rex.ui.pick{ title = "Fingers", placeholder = "Nothing found on screen", items = {} }
+    rex.ui.pick{ title = "Fingers", placeholder = "Nothing found", items = {} }
     return nil
   end
-  local choice = rex.ui.pick{ title = title, placeholder = "Filter matches", items = items }
+  -- The palette only gets its own fields; `kind` stays here.
+  local shown = {}
+  for i, it in ipairs(items) do
+    shown[i] = { id = it.id, title = it.title, subtitle = it.subtitle, detail = it.detail, icon = it.icon }
+  end
+  local choice = rex.ui.pick{ title = title, placeholder = "Filter matches (↑ = above the screen)", items = shown }
   if not choice then return nil end
   for _, it in ipairs(items) do
     if it.id == choice then return it end
@@ -287,12 +301,12 @@ function M.setup()
     run = function(ctx)
       local it = pick_match(ctx, "Fingers: choose a match")
       if not it then return false end
-      local list = actions_for(it.detail)
+      local list = actions_for(it.kind)
       local items = {}
       for _, a in ipairs(list) do
         items[#items + 1] = { id = a.id, title = a.title, icon = a.icon, subtitle = it.id }
       end
-      local choice = rex.ui.pick{ title = "Fingers: " .. it.detail, placeholder = "What to do", items = items }
+      local choice = rex.ui.pick{ title = "Fingers: " .. it.kind, placeholder = "What to do", items = items }
       if not choice then return false end
       for _, a in ipairs(list) do
         if a.id == choice then
@@ -305,6 +319,6 @@ function M.setup()
 end
 
 -- For tests (rex do): resolve paths and run actions without the pickers.
-M._internal = { resolve_path = resolve_path, actions_for = actions_for }
+M._internal = { resolve_path = resolve_path, actions_for = actions_for, recent_lines = recent_lines }
 
 return M
