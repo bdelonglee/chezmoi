@@ -1,4 +1,28 @@
 # -------------------------------------------------------------------------- #
+# ============================== PATH ====================================== #
+# Must come first: everything below (starship, zoxide, fzf, carapace,
+# eza/bat checks) looks up binaries through PATH.
+
+# Keep PATH entries unique so repeated `source ~/.zshrc` (rld-zsh) doesn't grow it.
+# NOTE: -U only auto-dedupes writes to the `path` array, not `export PATH="X:$PATH"`
+# string assignments, so the entries below use array syntax.
+typeset -U path
+
+# Created by `pipx` on 2024-07-24 20:43:44
+path+=("/Users/bdelonglee/.local/bin")
+
+# Clean python 3 install
+path=(/opt/homebrew/opt/python@3.12/libexec/bin $path)
+path=(/opt/homebrew/bin $path)
+# Rust toolchain via Homebrew's rustup (keg-only: cargo/rustc/rustfmt proxies live here)
+path=(/opt/homebrew/opt/rustup/bin $path)
+# Binaries installed with `cargo install`
+path=("/Users/bdelonglee/.cargo/bin" $path)
+
+# Ghostty CLI (ghostty +validate-config, +list-themes, ...)
+path+=("/Applications/Ghostty.app/Contents/MacOS")
+
+# -------------------------------------------------------------------------- #
 # ============================== STARSHIP SH  ============================== #
 eval "$(starship init zsh)"
 
@@ -6,7 +30,6 @@ eval "$(starship init zsh)"
 # ============================== SOURCE FILES ============================== #
 
 source /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh
-eval "$(zoxide init zsh)"
 eval "$(fzf --zsh)"
 
 
@@ -17,10 +40,11 @@ autoload -U +X bashcompinit && bashcompinit
 
 # export CARAPACE_BRIDGES='zsh,fish,bash,inshellisense' # optional
 export CARAPACE_BRIDGES='zsh,bash' # optional
-zstyle ':completion:*' format $'\e[2;37mCompleting %d\e[m'
 # source <(carapace _carapace zsh)
 # source <(example _carapace zsh)
 eval "$(carapace _carapace)"
+# zoxide must be initialized after compinit (see zoxide README)
+eval "$(zoxide init zsh)"
 
 alias rvr21="python /Users/bdelonglee/Documents/PROJECTS/DEV/rvr21.py"
 
@@ -35,7 +59,7 @@ alias rvr21="python /Users/bdelonglee/Documents/PROJECTS/DEV/rvr21.py"
   # https://github.com/Phantas0s/.dotfiles/blob/master/zsh/completion.zsh
   # These have to be on the top, I remember I had issues with some autocompletions if not
   # zmodload zsh/complist
-  # compinit already initialized above (line 32); calling it twice doubles startup cost.
+  # compinit is already run once near the top (SOURCE FILES); don't call it again here.
   _comp_options+=(globdots) # With hidden files
   # setopt MENU_COMPLETE        # Automatically highlight first element of completion menu
   setopt AUTO_LIST        # Automatically list choices on ambiguous completion.
@@ -72,8 +96,8 @@ alias rvr21="python /Users/bdelonglee/Documents/PROJECTS/DEV/rvr21.py"
   # echo "SAVEHIST: $SAVEHIST"
   # Store 10,000 entries in the command history
   HISTFILE=~/.zsh_history
-  HISTSIZE=10000
-  SAVEHIST=10000
+  HISTSIZE=100000
+  SAVEHIST=100000
   # Check if the history file exists, if not, create it
   if [[ ! -f $HISTFILE ]]; then
     touch $HISTFILE
@@ -94,8 +118,14 @@ alias rvr21="python /Users/bdelonglee/Documents/PROJECTS/DEV/rvr21.py"
   # therefore Ctrl-R's global search) up to date across all sessions, even
   # though sharehistory is off.
   setopt incappendhistory
-  # Ignore duplicate commands in a row
-  setopt histignoredups
+  # Running a command again drops its older copy (covers consecutive dups too)
+  setopt hist_ignore_all_dups
+  # When history is full, drop duplicates first
+  setopt hist_expire_dups_first
+  # Remove extra spaces before saving
+  setopt hist_reduce_blanks
+  # !! / !$ show the expanded line before running it
+  setopt hist_verify
   # Exclude commands that start with a space
   setopt histignorespace
   # Custom list of commands to ignore (adjust as needed)
@@ -139,7 +169,10 @@ alias rvr21="python /Users/bdelonglee/Documents/PROJECTS/DEV/rvr21.py"
   }
   zle -N zle-line-init
   echo -ne '\e[5 q'                # Use beam shape cursor on startup.
-  preexec() { echo -ne '\e[5 q'; } # Use beam shape cursor for each new prompt.
+  # Use beam shape cursor before each command runs.
+  autoload -Uz add-zsh-hook
+  _cursor_beam() { echo -ne '\e[5 q'; }
+  add-zsh-hook preexec _cursor_beam
 
 
 # -------------------------------------------------------------------------- #
@@ -153,7 +186,7 @@ _count_icon() {
 }
 
 _count_pretty() {
-  local label="$1" icon="$2" n="$3" path="$4" mode="$5"
+  local label="$1" icon="$2" n="$3" dir="$4" mode="$5"
 
   local reset="\033[0m"
   local dim="\033[2m"
@@ -167,7 +200,7 @@ _count_pretty() {
   printf "${gray}────────────────────────────────────────${reset}\n\n"
   printf "${cyan}%s${reset} ${bold}%s${reset} ${dim}(%s)${reset}\n" "$ic" "$label" "$mode"
   printf "  ${green}%s${reset} ${bold}%s${reset}\n" "$n" "found"
-  printf "  ${dim}Path:${reset} %s\n" "$path"
+  printf "  ${dim}Path:${reset} %s\n" "$dir"
   printf "\n${gray}────────────────────────────────────────${reset}\n"
 }
 
@@ -221,9 +254,10 @@ alias tmA='tmux new-session -A'
 # `tm irc` will attach to the irc session (if it exists), else it will create it.
 
 tm () {
+  local change session
   [[ -n "$TMUX" ]] && change="switch-client" || change="attach-session"
   if [[ -n "$1" ]]; then
-    tmux $change -t "$1" 2>/dev/null || (tmux new-session -d -s $1 && tmux $change -t "$1"); return
+    tmux $change -t "$1" 2>/dev/null || (tmux new-session -d -s "$1" && tmux $change -t "$1"); return
   fi
   session=$(tmux list-sessions -F "#{session_name}" 2>/dev/null | fzf --exit-0) &&  tmux $change -t "$session" || echo "No sessions found."
 }
@@ -255,7 +289,7 @@ tmkillf () {
     # alias lltr='ls -ltr'
     alias lltr='eza -l -sold --reverse --group-directories-first'
     alias lla='ls -lhga'
-    alias lltra='ls -ltra'
+    alias lltra='eza -la -s old --reverse --group-directories-first'
     alias lstree='ls --tree'
     alias treeza='ls --tree'
   fi
@@ -298,7 +332,7 @@ alias chezcheck='~/.config/mytools/./chezmoi-check-clones.sh'
 
 # GO COMMAND --------------------------------------------------------------- #
 alias godoc='cd ~/Documents'
-alias godow='cd ~/Dowloads/'
+alias godow='cd ~/Downloads/'
 alias gogit='cd ~/Documents/GIT'
 alias goconf='cd  ~/.config/'
 alias govim='cd  ~/.config/nvim/'
@@ -307,19 +341,34 @@ alias govim='cd  ~/.config/nvim/'
 alias nv='nvim'
 alias v='vi'
 alias obs='obsidian'
-alias n='/Applications/Nuke15.0v4/Nuke15.0v4.app/Contents/MacOS/./Nuke15.0'
-alias nuke='n'
+# Newest installed Nuke (e.g. /Applications/Nuke17.0v3/Nuke17.0v3.app -> .../MacOS/Nuke17.0)
+unalias n nuke 2>/dev/null
+function nuke {
+  local -a apps=(/Applications/Nuke*/Nuke[0-9]*.app(N/n))
+  apps=(${apps:#* *})   # skip "Non-Commercial" variants
+  (( $#apps )) || { echo "nuke: no Nuke install found in /Applications" >&2; return 1; }
+  local app=$apps[-1]
+  "$app/Contents/MacOS/${${app:t:r}%v*}" "$@"
+}
+alias n='nuke'
 alias m='/Applications/Autodesk/maya2024/Maya.app/Contents/MacOS/./Maya'
 alias maya='m'
-alias p='/Applications/Adobe\ Photoshop\ 2024/Adobe\ Photoshop\ 2024.app/Contents/MacOS/./Adobe\ Photoshop\ 2024'
-alias photoshop='p'
+# Newest installed Photoshop (e.g. Adobe Photoshop 2025)
+unalias p photoshop 2>/dev/null
+function photoshop {
+  local -a apps=("/Applications/Adobe Photoshop "*/"Adobe Photoshop "*.app(N/n))
+  (( $#apps )) || { echo "photoshop: no Photoshop install found in /Applications" >&2; return 1; }
+  local app=$apps[-1]
+  "$app/Contents/MacOS/${app:t:r}" "$@"
+}
+alias p='photoshop'
 alias rv='/Applications/RV.app/Contents/MacOS/RV'
 alias lg='lazygit'
 alias iina='/Applications/IINA.app/Contents/MacOS/iina-cli'
 
 # DOTFILES ----------------------------------------------------------------- #
-alias rld-zsh='source ~/.zshrc'
-alias rld-wez='source ~/.wezterm.lua'
+alias rld-zsh='source ~/.zshrc && _zshrc_reload_banner'
+alias rld-wez='touch ~/.wezterm.lua'  # WezTerm auto-reloads on file change
 alias cfg-zsh='nvim ~/.zshrc'
 alias cfg-tmux='nvim ~/.config/tmux/tmux.conf'
 alias cfg-nvim='nvim ~/.config/nvim/init.lua'
@@ -340,17 +389,6 @@ bindkey "^[[F" forward-word
 alias aeronext='aerospace workspace --wrap-around next'
 alias aeroprev='aerospace list-workspaces --monitor focused --empty no |  aerospace workspace --wrap-around prev'
 
-# -------------------------------------------------------------------------- #
-# ============================== YAZI Functions ============================ #
-
-function yy() {
-	local tmp="$(mktemp -t "yazi-cwd.XXXXXX")"
-	yazi "$@" --cwd-file="$tmp"
-	if cwd="$(cat -- "$tmp")" && [ -n "$cwd" ] && [ "$cwd" != "$PWD" ]; then
-		builtin cd -- "$cwd"
-	fi
-	rm -f -- "$tmp"
-}
 
 # -------------------------------------------------------------------------- #
 # ============================== FZF SUPER CHARGED ========================= #
@@ -373,18 +411,9 @@ function yy() {
 # vim ~/**<tab> runs fzf_compgen_path() with the prefix (~/) as the first argument
 # cd foo**<tab> runs fzf_compgen_dir() with the prefix (foo) as the first argument
 
-# BOF BOF... I don't understand
-# fd - cd to selected directory
-fdd() {
-  local dir
-  dir=$(find ~/ ${1:-.} -path '*/\.*' -prune \
-                  -o -type d -print 2> /dev/null | fzf +m) &&
-  cd "$dir"
-}
-
 # fdr - cd to selected parent directory
 cdp() {
-  local declare dirs=()
+  local -a dirs=()
   get_parent_dirs() {
     if [[ -d "${1}" ]]; then dirs+=("$1"); else return; fi
     if [[ "${1}" == '/' ]]; then
@@ -401,7 +430,7 @@ cdp() {
 cdf() {
    local file
    local dir
-   file=$(fzf +m -q "$1") && dir=$(dirname "$file") && cd "$dir"
+   file=$(fzf +m -q "$1" --preview 'bat -n --color=always {}') && dir=$(dirname "$file") && cd "$dir"
 }
 
 # alternative using ripgrep-all (rga) combined with fzf-tmux preview
@@ -421,8 +450,10 @@ alias inv="find ~/* -type f | fzf --tmux 90% --bind 'enter:become(nvim {})' --pr
 export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow --exclude .git'
 
 export FZF_DEFAULT_OPTS="
-   --tmux 80%
-   --preview 'bat -n --color=always {}'"
+   --tmux 80%"
+
+# File preview for **<tab> completion (vim **<tab>, etc.)
+export FZF_COMPLETION_OPTS="--preview 'bat -n --color=always {} 2>/dev/null || tree -C -L 2 {}'"
 
 # Preview file content using bat (https://github.com/sharkdp/bat)
 export FZF_CTRL_T_OPTS="
@@ -452,9 +483,7 @@ export FZF_CTRL_R_OPTS="
 # ============================== VARIABLES ================================= #
 
 # VARIABLES
-export EDITOR='nvim'
-export NUKE_DISK_CACHE=~/Documents/SOFTS/nuke/Env_Var/NUKE_DISK_CACHE/
-export NUKE_TEMP_DIR=~/Documents/SOFTS/nuke/Env_Var/NUKE_TEMP_DIR/
+# EDITOR, XDG_CONFIG_HOME, NUKE_* and PYTHONPATH live in ~/.zshenv
 export VIMKEYMAP=~/.config/nvim/lua/keymaps.lua
 export VIMLUA=~/.config/nvim/init.lua
 export VIMOPT=~/.config/nvim/lua/options.lua
@@ -465,41 +494,14 @@ autoload edit-command-line; zle -N edit-command-line
 bindkey '^e' edit-command-line
 
 
-# Display reload message with timestamp and styling
-local timestamp=$(date '+%Y-%m-%d %H:%M:%S')
-print -P "%F{cyan}╭──────────────────────────────────╮%f"
-print -P "%F{cyan}│%f  %F{green}✓%f .zshrc reloaded successfully  %F{cyan}│%f"
-print -P "%F{cyan}│%f  %F{242}${timestamp}%f             %F{cyan}│%f"
-print -P "%F{cyan}╰──────────────────────────────────╯%f"
-
-# -------------------------------------------------------------------------- #
-# ============================== PATH ====================================== #
-
-# Keep PATH entries unique so repeated `source ~/.zshrc` (rld-zsh) doesn't grow it.
-# NOTE: -U only auto-dedupes writes to the `path` array, not `export PATH="X:$PATH"`
-# string assignments, so the entries below use array syntax.
-typeset -U path
-
-# Created by `pipx` on 2024-07-24 20:43:44
-path+=("/Users/bdelonglee/.local/bin")
-
-# Clean python 3 install
-path=(/opt/homebrew/opt/python@3.12/libexec/bin $path)
-path=(/opt/homebrew/bin $path)
-# Rust toolchain via Homebrew's rustup (keg-only: cargo/rustc/rustfmt proxies live here)
-path=(/opt/homebrew/opt/rustup/bin $path)
-# Binaries installed with `cargo install`
-path=("/Users/bdelonglee/.cargo/bin" $path)
-
-# Ghostty CLI (ghostty +validate-config, +list-themes, ...)
-path+=("/Applications/Ghostty.app/Contents/MacOS")
-
-case ":${PYTHONPATH}:" in
-  *":/Users/bdelonglee/Documents/PROJECTS/DEV/PySeqLs:"*) ;;
-  *) export PYTHONPATH="${PYTHONPATH}:/Users/bdelonglee/Documents/PROJECTS/DEV/PySeqLs" ;;
-esac
-
-export XDG_CONFIG_HOME=/Users/bdelonglee/.config
+# Reload message with timestamp and styling, shown only by `rld-zsh`
+_zshrc_reload_banner() {
+  local timestamp=$(date '+%Y-%m-%d %H:%M:%S')
+  print -P "%F{cyan}╭──────────────────────────────────╮%f"
+  print -P "%F{cyan}│%f  %F{green}✓%f .zshrc reloaded successfully  %F{cyan}│%f"
+  print -P "%F{cyan}│%f  %F{242}${timestamp}%f             %F{cyan}│%f"
+  print -P "%F{cyan}╰──────────────────────────────────╯%f"
+}
 
 # -------------------------------------------------------------------------- #
 # ============================== SYNTAX HIGHLIGHTING ======================= #

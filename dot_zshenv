@@ -1,0 +1,12 @@
+# Read by every zsh (interactive, login, scripts). Keep it to env vars only.
+# PATH stays in ~/.zshrc: macOS path_helper (/etc/zprofile) rebuilds it after this file.
+export XDG_CONFIG_HOME="$HOME/.config"
+export EDITOR='nvim'
+
+export NUKE_DISK_CACHE=~/Documents/SOFTS/nuke/Env_Var/NUKE_DISK_CACHE/
+export NUKE_TEMP_DIR=~/Documents/SOFTS/nuke/Env_Var/NUKE_TEMP_DIR/
+
+case ":${PYTHONPATH}:" in
+  *":$HOME/Documents/PROJECTS/DEV/PySeqLs:"*) ;;
+  *) export PYTHONPATH="${PYTHONPATH:+$PYTHONPATH:}$HOME/Documents/PROJECTS/DEV/PySeqLs" ;;
+esac

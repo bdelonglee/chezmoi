@@ -334,6 +334,19 @@ rex.action{
 rex.bind("ctrl+a>shift+-", "split_full", { direction = "down" })    -- ctrl+a _ : full-width pane below
 rex.bind("ctrl+a>shift+\\", "split_full", { direction = "right" })  -- ctrl+a | : full-height pane on the right
 
+-- Option+C on macOS types "ç". Send a real Alt+C (ESC c) instead, so fzf's
+-- cd widget (ALT-C) works in zsh.
+rex.action{
+  name = "send_alt_c",
+  title = "Send Alt+C (ESC c)",
+  category = "Pane",
+  keywords = "alt meta option fzf cd",
+  run = function(ctx)
+    rex.block.call(TERMINAL, "write", { block_id = ctx.block_id, data = "\27c" })
+  end,
+}
+rex.bind("alt+c", "send_alt_c")
+
 -- Ghostty (~/.config/ghostty/config.ghostty); won over WezTerm on these keys
 rex.bind("ctrl+shift+j", "pane.send_key", { key = "down" })           -- config.ghostty:30 csi:B
 rex.bind("ctrl+shift+k", "pane.send_key", { key = "up" })             -- config.ghostty:31 csi:A
