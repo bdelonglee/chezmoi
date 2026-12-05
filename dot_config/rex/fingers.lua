@@ -94,6 +94,31 @@ local function visible_lines(block_id)
   return out
 end
 
+-- Shorten a folder for display: ~ for home, and "…" in the middle if long,
+-- keeping the start and the end (the closest folders).
+local function short_dir(dir, max)
+  local home = os.getenv("HOME")
+  if home and dir:sub(1, #home) == home then dir = "~" .. dir:sub(#home + 1) end
+  if #dir <= max then return dir end
+  local keep = math.floor((max - 1) / 2)
+  return dir:sub(1, keep) .. "…" .. dir:sub(-(max - 1 - keep))
+end
+
+-- How a match is shown. Paths: file name first (the palette cuts long titles
+-- at the end), folder underneath. Others: the match, with its screen line.
+local function display(kind, text, context)
+  if kind == "path" then
+    local path, pos = text:match("^(.-)(:%d+:?%d*)$")
+    path, pos = path or text, pos or ""
+    local trimmed = path:gsub("/+$", "")
+    local dir, name = trimmed:match("^(.*/)([^/]+)$")
+    if not name then return text, context end
+    if path:sub(-1) == "/" then name = name .. "/" end
+    return name .. pos, short_dir(dir, 70)
+  end
+  return text, context
+end
+
 -- Matches in a list of lines (bottom first), as picker items.
 function M.scan_lines(lines)
   local items, seen = {}, {}
@@ -103,7 +128,8 @@ function M.scan_lines(lines)
       scan_token(tok, function(kind, text)
         if seen[text] then return end
         seen[text] = true
-        items[#items + 1] = { id = text, title = text, subtitle = context, detail = kind, icon = ICONS[kind] }
+        local title, subtitle = display(kind, text, context)
+        items[#items + 1] = { id = text, title = title, subtitle = subtitle, detail = kind, icon = ICONS[kind] }
       end)
     end
   end
