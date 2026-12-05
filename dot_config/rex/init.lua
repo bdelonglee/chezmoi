@@ -15,6 +15,13 @@ rex.bind("ctrl+a>shift+4", "session.rename")                          -- tmux.co
 rex.bind("ctrl+a>alt+-", "pane.balance")                              -- tmux.conf:129
 rex.bind("ctrl+a>alt+\\", "pane.balance")                             -- tmux.conf:130
 
+-- Resize without the prefix: ctrl+cmd+arrow moves the pane's border (same
+-- steps as ctrl+a arrow). Hold the keys to keep resizing.
+rex.bind("ctrl+cmd+left", "pane.resize", { amount = 7, direction = "left" })
+rex.bind("ctrl+cmd+right", "pane.resize", { amount = 5, direction = "right" })
+rex.bind("ctrl+cmd+up", "pane.resize", { amount = 5, direction = "up" })
+rex.bind("ctrl+cmd+down", "pane.resize", { amount = 5, direction = "down" })
+
 -- Repeat mode for tmux's bind -r bindings: ctrl+a then ctrl+r enters, enter or escape leaves.
 rex.mode("repeat", { exclusive = true })
 rex.bind("ctrl+a>ctrl+r", "client.mode.enter", { name = "repeat" })
