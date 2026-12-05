@@ -252,12 +252,15 @@ end
 
 -- Fingers (like tmux-fingers): ctrl+a f lists URLs, file paths, git hashes and
 -- IP addresses visible in the focused pane, and copies the chosen one.
+-- ctrl+a shift+f picks a match, then an action: open (browser, nvim, Finder),
+-- git show, ssh, paste into the pane, or copy.
 local fingers_ok, fingers_err = pcall(function()
   local dir = (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/rex"
   dofile(dir .. "/fingers.lua").setup()
 end)
 if fingers_ok then
   rex.bind("ctrl+a>f", "fingers")
+  rex.bind("ctrl+a>shift+f", "fingers_actions")
 else
   rex.log("warn", "fingers not loaded: " .. tostring(fingers_err))
 end

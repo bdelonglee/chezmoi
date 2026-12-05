@@ -110,28 +110,162 @@ function M.scan_lines(lines)
   return items
 end
 
-local function collect(block_id)
-  return M.scan_lines(visible_lines(block_id))
+-- Show the matches and return the chosen item (with its kind), or nil.
+local function pick_match(ctx, title)
+  local items = M.scan_lines(visible_lines(ctx.block_id))
+  if #items == 0 then
+    rex.ui.pick{ title = "Fingers", placeholder = "Nothing found on screen", items = {} }
+    return nil
+  end
+  local choice = rex.ui.pick{ title = title, placeholder = "Filter matches", items = items }
+  if not choice then return nil end
+  for _, it in ipairs(items) do
+    if it.id == choice then return it end
+  end
+end
+
+-- ---------------------------------------------------------------- actions --
+
+local function copy(text)
+  rex.exec({ "pbcopy" }, { stdin = text })
+end
+
+-- Type the text into the pane, without pressing Enter.
+local function paste(ctx, text)
+  rex.block.call(TERMINAL, "write", { block_id = ctx.block_id, data = text })
+end
+
+-- Working directory of the program in the pane, used for relative paths.
+local function pane_cwd(ctx)
+  local p = rex.block.call(TERMINAL, "process", { block_id = ctx.block_id })
+  return p and p.foreground and p.foreground.cwd or os.getenv("HOME")
+end
+
+-- "src/main.rs:10:3" -> absolute path, line (or nil).
+local function resolve_path(ctx, text)
+  local path, line = text:match("^(.-):(%d+)")
+  path = path or text
+  if path:sub(1, 2) == "~/" then
+    path = os.getenv("HOME") .. path:sub(2)
+  elseif path:sub(1, 1) ~= "/" then
+    path = pane_cwd(ctx) .. "/" .. path:gsub("^%./", "")
+  end
+  return path, line
+end
+
+local function dirname(path)
+  return path:match("^(.*)/[^/]*$") or path
+end
+
+-- Run a command in a new pane to the right of the current one.
+local function run_in_split(ctx, command, cwd)
+  rex.session.new_split{
+    anchor_id = ctx.block_id,
+    direction = "horizontal",
+    side = "after",
+    focus = true,
+    layout = rex.layout.block{
+      flavor = "com.superlogical.terminal.shell",
+      options = { command = command, cwd = cwd },
+    },
+  }
+end
+
+-- What can be done with each kind of match. The first entry is the default.
+local ACTIONS = {
+  url = {
+    { id = "open", title = "Open in browser", icon = "globe", run = function(_, it)
+      local url = it.id:find("://") and it.id or ("https://" .. it.id)
+      rex.client.queue("client.url.open", { url = url })
+    end },
+  },
+  path = {
+    { id = "nvim", title = "Open in nvim (new split)", icon = "code", run = function(ctx, it)
+      local path, line = resolve_path(ctx, it.id)
+      run_in_split(ctx, line and { "nvim", "+" .. line, path } or { "nvim", path }, dirname(path))
+    end },
+    { id = "cd", title = "Shell there (new split)", icon = "terminal", run = function(ctx, it)
+      local path = resolve_path(ctx, it.id)
+      local dir = rex.exec({ "test", "-d", path }).ok and path or dirname(path)
+      rex.session.new_split{
+        anchor_id = ctx.block_id, direction = "horizontal", side = "after", focus = true,
+        layout = rex.layout.block{ flavor = "com.superlogical.terminal.shell", options = { cwd = dir } },
+      }
+    end },
+    { id = "open", title = "Open with default app", icon = "document", run = function(ctx, it)
+      rex.exec({ "open", (resolve_path(ctx, it.id)) })
+    end },
+    { id = "reveal", title = "Reveal in Finder", icon = "folder", run = function(ctx, it)
+      rex.exec({ "open", "-R", (resolve_path(ctx, it.id)) })
+    end },
+  },
+  sha = {
+    { id = "show", title = "git show (new split)", icon = "branch", run = function(ctx, it)
+      run_in_split(ctx, { "git", "show", it.id }, pane_cwd(ctx))
+    end },
+  },
+  ip = {
+    { id = "ssh", title = "ssh to it (new split)", icon = "server", run = function(ctx, it)
+      run_in_split(ctx, { "ssh", (it.id:match("^[%d%.]+")) }, pane_cwd(ctx))
+    end },
+  },
+}
+
+-- Copy and paste work for every kind.
+local COMMON = {
+  { id = "copy", title = "Copy", icon = "tag", run = function(_, it) copy(it.id) end },
+  { id = "paste", title = "Paste into pane", icon = "plus", run = function(ctx, it) paste(ctx, it.id) end },
+}
+
+local function actions_for(kind)
+  local list = {}
+  for _, a in ipairs(ACTIONS[kind] or {}) do list[#list + 1] = a end
+  for _, a in ipairs(COMMON) do list[#list + 1] = a end
+  return list
 end
 
 function M.setup()
+  -- ctrl+a f: pick a match and copy it.
   rex.action{
     name = "fingers",
     title = "Fingers: Copy URL, Path, Hash or IP…",
     category = "Pane",
     keywords = "fingers hints copy url link path file hash sha commit ip address tmux-fingers",
     run = function(ctx)
-      local items = collect(ctx.block_id)
-      if #items == 0 then
-        rex.ui.pick{ title = "Fingers", placeholder = "Nothing found on screen", items = {} }
-        return false
+      local it = pick_match(ctx, "Fingers: copy")
+      if not it then return false end
+      copy(it.id)
+      return it.id
+    end,
+  }
+
+  -- ctrl+a shift+f: pick a match, then what to do with it.
+  rex.action{
+    name = "fingers_actions",
+    title = "Fingers: Open, Paste or Copy…",
+    category = "Pane",
+    keywords = "fingers hints open browser url path nvim finder git show ssh paste copy tmux-fingers",
+    run = function(ctx)
+      local it = pick_match(ctx, "Fingers: choose a match")
+      if not it then return false end
+      local list = actions_for(it.detail)
+      local items = {}
+      for _, a in ipairs(list) do
+        items[#items + 1] = { id = a.id, title = a.title, icon = a.icon, subtitle = it.id }
       end
-      local choice = rex.ui.pick{ title = "Fingers: copy", placeholder = "Filter matches", items = items }
+      local choice = rex.ui.pick{ title = "Fingers: " .. it.detail, placeholder = "What to do", items = items }
       if not choice then return false end
-      rex.exec({ "pbcopy" }, { stdin = choice })
-      return choice
+      for _, a in ipairs(list) do
+        if a.id == choice then
+          a.run(ctx, it)
+          return choice
+        end
+      end
     end,
   }
 end
+
+-- For tests (rex do): resolve paths and run actions without the pickers.
+M._internal = { resolve_path = resolve_path, actions_for = actions_for }
 
 return M
