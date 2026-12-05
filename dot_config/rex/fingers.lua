@@ -183,18 +183,24 @@ local function dirname(path)
   return path:match("^(.*)/[^/]*$") or path
 end
 
--- Run a command in a new pane to the right of the current one.
-local function run_in_split(ctx, command, cwd)
+-- Open a new pane to the right of the current one and focus it. The server's
+-- focus = true alone isn't enough: when the palette closes, the app puts focus
+-- back on the pane it came from. A queued app action runs after that, and the
+-- new pane is always directly to the right.
+local function split_right(ctx, options)
   rex.session.new_split{
     anchor_id = ctx.block_id,
     direction = "horizontal",
     side = "after",
     focus = true,
-    layout = rex.layout.block{
-      flavor = "com.superlogical.terminal.shell",
-      options = { command = command, cwd = cwd },
-    },
+    layout = rex.layout.block{ flavor = "com.superlogical.terminal.shell", options = options },
   }
+  rex.client.queue("pane.focus", { direction = "right" })
+end
+
+-- Run a command in a new pane to the right of the current one.
+local function run_in_split(ctx, command, cwd)
+  split_right(ctx, { command = command, cwd = cwd })
 end
 
 -- What can be done with each kind of match. The first entry is the default.
@@ -213,10 +219,7 @@ local ACTIONS = {
     { id = "cd", title = "Shell there (new split)", icon = "terminal", run = function(ctx, it)
       local path = resolve_path(ctx, it.id)
       local dir = rex.exec({ "test", "-d", path }).ok and path or dirname(path)
-      rex.session.new_split{
-        anchor_id = ctx.block_id, direction = "horizontal", side = "after", focus = true,
-        layout = rex.layout.block{ flavor = "com.superlogical.terminal.shell", options = { cwd = dir } },
-      }
+      split_right(ctx, { cwd = dir })
     end },
     { id = "open", title = "Open with default app", icon = "document", run = function(ctx, it)
       rex.exec({ "open", (resolve_path(ctx, it.id)) })
