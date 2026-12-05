@@ -126,17 +126,23 @@ local function balance_node(node)
   balance_node(s.after)
 end
 
-local function balance_tab_of(block_id)
+-- Root of the tiled layout of the tab that holds block_id.
+local function tiled_root_of(block_id)
   local view = rex.session.view{}
   for _, w in ipairs(view and view.windows or {}) do
     for _, layer in ipairs(w.layers or {}) do
       if layer.kind == "tiled" then
         for _, b in ipairs(layer.blocks or {}) do
-          if b.block_id == block_id then return balance_node(layer.layout) end
+          if b.block_id == block_id then return layer.layout end
         end
       end
     end
   end
+end
+
+local function balance_tab_of(block_id)
+  local root = tiled_root_of(block_id)
+  if root then balance_node(root) end
 end
 
 -- ctrl+a \ : balance the whole tab (every pane gets an equal share).
@@ -150,6 +156,92 @@ rex.action{
   end,
 }
 rex.bind("ctrl+a>\\", "balance_tab")
+
+-- Smart pane move (alt+shift+cmd+arrow). With a pane in that direction: swap
+-- with it (Rex's own move). At the edge, e.g. two panes side by side and
+-- "down": re-dock the pane below its neighbour instead of doing nothing.
+-- The tab is balanced afterwards.
+local function leaves(node, out)
+  out = out or {}
+  if node.block_id then
+    out[#out + 1] = { id = node.block_id, x = node.rect[1], y = node.rect[2], w = node.rect[3], h = node.rect[4] }
+  else
+    leaves(node.split.before, out)
+    leaves(node.split.after, out)
+  end
+  return out
+end
+
+-- The subtree on the other side of the split that directly holds block_id.
+local function sibling_of(node, block_id)
+  if not node.split then return nil end
+  local s = node.split
+  if s.before.block_id == block_id then return s.after end
+  if s.after.block_id == block_id then return s.before end
+  return sibling_of(s.before, block_id) or sibling_of(s.after, block_id)
+end
+
+local EPS = 1e-6
+local function overlaps(a1, alen, b1, blen)
+  return a1 < b1 + blen - EPS and b1 < a1 + alen - EPS
+end
+
+local function has_neighbour(me, panes, dir)
+  for _, o in ipairs(panes) do
+    if o.id ~= me.id then
+      if dir == "down" and o.y >= me.y + me.h - EPS and overlaps(me.x, me.w, o.x, o.w) then return true end
+      if dir == "up" and o.y + o.h <= me.y + EPS and overlaps(me.x, me.w, o.x, o.w) then return true end
+      if dir == "right" and o.x >= me.x + me.w - EPS and overlaps(me.y, me.h, o.y, o.h) then return true end
+      if dir == "left" and o.x + o.w <= me.x + EPS and overlaps(me.y, me.h, o.y, o.h) then return true end
+    end
+  end
+  return false
+end
+
+rex.action{
+  name = "pane_move_smart",
+  title = "Move Pane (swap or re-dock)",
+  category = "Pane",
+  keywords = "move pane swap left right up down dock rearrange",
+  args = { direction = "string" }, -- left, right, up, down
+  run = function(ctx, args)
+    local dir = args.direction
+    local root = tiled_root_of(ctx.block_id)
+    if not root or not root.split then return false end -- alone in the tab
+    local panes = leaves(root)
+    local me
+    for _, p in ipairs(panes) do if p.id == ctx.block_id then me = p end end
+    if not me then return false end
+
+    if has_neighbour(me, panes, dir) then
+      rex.client.queue("pane.move." .. dir) -- swap with that neighbour
+      return true
+    end
+
+    -- At the edge: dock next to the pane of the sibling group closest to that edge.
+    local sibling = sibling_of(root, ctx.block_id)
+    if not sibling then return false end
+    local anchor
+    for _, p in ipairs(leaves(sibling)) do
+      local score = (dir == "down" and p.y + p.h) or (dir == "up" and -p.y)
+        or (dir == "right" and p.x + p.w) or -p.x
+      if not anchor or score > anchor.score + EPS then anchor = { id = p.id, score = score } end
+    end
+    local _, err = rex.session.move_block{
+      block_id = ctx.block_id,
+      anchor_block_id = anchor.id,
+      direction = (dir == "up" or dir == "down") and "vertical" or "horizontal",
+      side = (dir == "down" or dir == "right") and "after" or "before",
+    }
+    if err then error("move: " .. tostring(err)) end
+    balance_tab_of(ctx.block_id)
+    rex.session.focus_block{ block_id = ctx.block_id }
+  end,
+}
+rex.bind("alt+shift+cmd+left", "pane_move_smart", { direction = "left" })
+rex.bind("alt+shift+cmd+right", "pane_move_smart", { direction = "right" })
+rex.bind("alt+shift+cmd+up", "pane_move_smart", { direction = "up" })
+rex.bind("alt+shift+cmd+down", "pane_move_smart", { direction = "down" })
 
 -- Normal split + balance. The app's Autobalance Splits setting is off (so
 -- split_full below keeps its 30%), so normal splits balance explicitly.
