@@ -20,12 +20,16 @@
 	<true/>
 	<key>settings_app_statusbar_data</key>
 	<data>
-	/taPKoWYKKdwXnsbbs0XoQ==
+	BS7eFO7z7rHHMOEY+8azjw==
 	</data>
 	<key>settings_bottom_statusbar_show_selections_size</key>
 	<true/>
 	<key>settings_calculate_all_sizes</key>
 	<true/>
+	<key>settings_close_pane_with_shortcut</key>
+	<true/>
+	<key>settings_close_window_with_pane_tab_shortcut</key>
+	<false/>
 	<key>settings_compress_format</key>
 	<integer>327680</integer>
 	<key>settings_context_menu_data_version</key>
@@ -39,11 +43,11 @@
 	<key>settings_default_layout</key>
 	<integer>1</integer>
 	<key>settings_default_left_sidebar_width</key>
-	<real>163.0</real>
+	<real>223.0</real>
 	<key>settings_default_list_view_side_preview</key>
 	<false/>
 	<key>settings_default_pane_tab_bar_visible</key>
-	<false/>
+	<true/>
 	<key>settings_default_right_sidebar_width</key>
 	<real>182.0</real>
 	<key>settings_default_sort_folders_ontop</key>
@@ -56,6 +60,8 @@
 	<string></string>
 	<key>settings_enable_default_workspace</key>
 	<true/>
+	<key>settings_feedback_email</key>
+	<string>qspace@awehunt.com</string>
 	<key>settings_filename_fontname</key>
 	<string></string>
 	<key>settings_filename_fontsize</key>
@@ -101,7 +107,7 @@
 	<key>settings_search_key_or_separators</key>
 	<string>|</string>
 	<key>settings_show_file_info_for_long_style_size</key>
-	<integer>1796583468457</integer>
+	<integer>1796591827339</integer>
 	<key>settings_show_file_stash_float_view</key>
 	<false/>
 	<key>settings_show_item_brief_info</key>
