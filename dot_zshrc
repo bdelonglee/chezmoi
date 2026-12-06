@@ -329,6 +329,7 @@ alias seqrm='~/Documents/PROJECTS/DEV/./seqrm.py'
 alias snip='/Users/bdelonglee/.config/snippets/./snippets.manager.sh'
 alias rvstack='~/Documents/PROJECTS/DEV/PySeqLs/./rvStacker.py'
 alias chezcheck='~/.config/mytools/./chezmoi-check-clones.sh'
+alias qspace-save='~/.config/mytools/qspace-save.sh'   # export QSpace Pro settings to chezmoi
 
 # GO COMMAND --------------------------------------------------------------- #
 alias godoc='cd ~/Documents'

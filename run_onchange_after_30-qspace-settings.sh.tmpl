@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Restore QSpace Pro settings from ~/.config/qspace/settings.plist (saved by
+# ~/.config/mytools/qspace-save.sh). Runs only when that file changes:
+# settings.plist hash: {{ include "dot_config/qspace/settings.plist" | sha256sum }}
+#
+# Merges the saved `settings_*` keys into the app's preferences, leaving
+# everything else (cache, window state, purchase info) untouched.
+
+set -euo pipefail
+
+DOMAIN="com.jinghaoshe.qspace.pro"
+SRC="$HOME/.config/qspace/settings.plist"
+
+[[ -f "$SRC" ]] || exit 0
+
+if pgrep -xq "QSpace Pro"; then
+  echo "QSpace Pro is running: it would overwrite the restored settings when it quits." >&2
+  echo "Quit QSpace Pro (⌘Q) and run 'chezmoi apply' again." >&2
+  exit 1   # non-zero so chezmoi retries this script on the next apply
+fi
+
+current=$(mktemp)
+trap 'rm -f "$current"' EXIT
+defaults export "$DOMAIN" "$current" 2>/dev/null || plutil -create xml1 "$current"
+
+# Replace only the saved keys (PlistBuddy keeps every other value byte-exact):
+# delete each saved key from the current prefs, then merge the saved file in.
+keys=$(python3 -c 'import plistlib, sys; print("\n".join(plistlib.load(open(sys.argv[1], "rb"))))' "$SRC")
+while IFS= read -r key; do
+  /usr/libexec/PlistBuddy -c "Delete :$key" "$current" >/dev/null 2>&1 || true
+done <<< "$keys"
+/usr/libexec/PlistBuddy -c "Merge $SRC" "$current" >/dev/null
+
+defaults import "$DOMAIN" "$current"
+echo "QSpace Pro: restored $(grep -c . <<< "$keys") settings"
