@@ -9,7 +9,6 @@
 
 # --------------------------------------------------------------------- taps --
 tap "felixkratz/formulae", "https://github.com/FelixKratz/homebrew-formulae"
-tap "gromgit/brewtils", trusted: true
 tap "morantron/tmux-fingers", trusted: true
 tap "nikitabobko/tap", trusted: true
 
@@ -43,6 +42,7 @@ brew "jq"                                     # JSON processor
 brew "fdupes"                                 # Find duplicate files
 brew "superfile"                              # TUI file manager (spf)
 brew "rsync"
+brew "sevenzip"                               # 7z archives (used by `x` in .zshrc)
 brew "chezmoi"                                # Dotfiles
 
 # ---------------------------------------------------------------------- git --
@@ -57,7 +57,7 @@ brew "duf"                                    # df replacement
 brew "ncdu"                                   # Disk usage explorer
 brew "lsof"
 brew "mole"                                   # Mac cleanup
-brew "gromgit/brewtils/taproom"               # Homebrew TUI
+brew "taproom"                                # Homebrew TUI (moved to homebrew/core)
 
 # ------------------------------------------------------- dev & languages --
 brew "python@3.12"
