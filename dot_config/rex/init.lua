@@ -243,12 +243,13 @@ rex.bind("alt+shift+cmd+right", "pane_move_smart", { direction = "right" })
 rex.bind("alt+shift+cmd+up", "pane_move_smart", { direction = "up" })
 rex.bind("alt+shift+cmd+down", "pane_move_smart", { direction = "down" })
 
--- Smart pane focus (alt+cmd+arrow). When several panes touch the current one
+-- Smart pane focus (alt+cmd+arrow, and ctrl+h/j/k/l below, including from
+-- Neovim at the edge of its splits). When several panes touch the current one
 -- on that side, go to the one used most recently instead of Rex's pick.
--- Rex has no focus events, so this keeps its own memory: every alt+cmd+arrow
--- stamps the pane you leave and the one you land on (clicks and ctrl+h/j/k/l
--- aren't seen). Nothing remembered yet, or no pane on that side: Rex's own
--- pane.focus.<dir>. The memory resets when the config reloads.
+-- Rex has no focus events, so this keeps its own memory: every smart move
+-- stamps the pane you leave and the one you land on (mouse clicks aren't seen).
+-- Nothing remembered yet, or no pane on that side: Rex's own directional move
+-- (wraps around, like Rex's default). The memory resets when the config reloads.
 local last_used, clock = {}, 0
 local function stamp(block_id)
   clock = clock + 1
@@ -272,44 +273,52 @@ local function touching_neighbours(me, panes, dir)
   return out
 end
 
+local function smart_focus(block_id, dir)
+  stamp(block_id) -- the pane we leave (also covers arriving by click)
+
+  local target
+  local root = tiled_root_of(block_id)
+  if root and root.split then
+    local panes = leaves(root)
+    local me
+    for _, p in ipairs(panes) do if p.id == block_id then me = p end end
+    if me then
+      local candidates = touching_neighbours(me, panes, dir)
+      if #candidates == 1 then
+        target = candidates[1].id
+      else
+        local best, best_t = nil, 0 -- 0: never used, leave the pick to Rex
+        for _, o in ipairs(candidates) do
+          local t = last_used[o.id] or 0
+          if t > best_t then best, best_t = o, t end
+        end
+        if best then target = best.id end
+      end
+    end
+  end
+
+  if target then
+    local _, err = rex.session.focus_block{ block_id = target }
+    if err then error("focus: " .. tostring(err)) end
+  else
+    -- Rex's own choice. Session API (not the app's pane.focus) so it also
+    -- works when Neovim calls this through `rex do`.
+    local r, err = rex.session.focus_direction{ direction = dir, wrap = true }
+    if not r then error("focus: " .. tostring(err)) end
+    target = r.block_id
+  end
+  if target then stamp(target) end
+end
+
 rex.action{
   name = "pane_focus_smart",
   title = "Focus Pane (most recent on that side)",
   category = "Pane",
   keywords = "focus pane left right up down recent last previous neighbour",
   args = { direction = "string" }, -- left, right, up, down
+  repeats = true,
   run = function(ctx, args)
-    local dir = args.direction
-    stamp(ctx.block_id) -- the pane we leave (also covers arriving by click)
-
-    local target
-    local root = tiled_root_of(ctx.block_id)
-    if root and root.split then
-      local panes = leaves(root)
-      local me
-      for _, p in ipairs(panes) do if p.id == ctx.block_id then me = p end end
-      if me then
-        local candidates = touching_neighbours(me, panes, dir)
-        if #candidates == 1 then
-          target = candidates[1].id
-        else
-          local best, best_t = nil, 0 -- 0: never used, leave the pick to Rex
-          for _, o in ipairs(candidates) do
-            local t = last_used[o.id] or 0
-            if t > best_t then best, best_t = o, t end
-          end
-          if best then target = best.id end
-        end
-      end
-    end
-
-    if target then
-      local _, err = rex.session.focus_block{ block_id = target }
-      if err then error("focus: " .. tostring(err)) end
-      stamp(target)
-    else
-      rex.client.queue("pane.focus." .. dir) -- Rex's own choice
-    end
+    smart_focus(ctx.block_id, args.direction)
   end,
 }
 rex.bind("alt+cmd+left", "pane_focus_smart", { direction = "left" })
@@ -426,14 +435,42 @@ rex.bind("ctrl+shift+j", "pane.send_key", { key = "down" })           -- config.
 rex.bind("ctrl+shift+k", "pane.send_key", { key = "up" })             -- config.ghostty:31 csi:A
 
 
--- rex-navigator.nvim companion: ctrl+h/j/k/l move between Rex panes, and are
--- forwarded to Neovim when it runs in the pane (plugin installed by lazy.nvim).
-local nav_ok, nav_err = pcall(function()
-  local data = os.getenv("XDG_DATA_HOME") or (os.getenv("HOME") .. "/.local/share")
-  dofile(data .. "/nvim/lazy/rex-navigator.nvim/rex/navigator.lua").setup()
-end)
-if not nav_ok then
-  rex.log("warn", "rex-navigator not loaded: " .. tostring(nav_err))
+-- ctrl+h/j/k/l (replaces rex-navigator.nvim's Rex companion, same idea):
+-- in a pane running Neovim the key goes to Neovim, which moves between its own
+-- splits and, at an edge, calls `rex do pane_focus_smart` (see the nvim repo,
+-- lua/config/keymaps.lua). Elsewhere: the smart focus above, sharing its memory.
+local function runs_nvim(p)
+  return p and p.name == "nvim"
+end
+
+local function editor_running(ctx)
+  local process = rex.block.call(TERMINAL, "process", { block_id = ctx.block_id })
+  if not process then return false end
+  if runs_nvim(process.foreground) then return true end
+  -- A program started from Neovim (e.g. in :terminal) has nvim as an ancestor.
+  for _, ancestor in ipairs(process.ancestors or {}) do
+    if runs_nvim(ancestor) then return true end
+  end
+  return false
+end
+
+for key, dir in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
+  local name = "navigate_smart_" .. dir
+  rex.action{
+    name = name,
+    title = "Navigate " .. dir .. " through Neovim and Rex (smart)",
+    category = "Navigation",
+    repeats = true,
+    run = function(ctx)
+      if editor_running(ctx) then
+        -- pane.send_key bypasses Rex bindings, so this can't loop back here.
+        rex.client.queue("pane.send_key", { key = "ctrl+" .. key })
+      else
+        smart_focus(ctx.block_id, dir)
+      end
+    end,
+  }
+  rex.bind("ctrl+" .. key, name)
 end
 
 -- Fingers (like tmux-fingers): ctrl+a f lists URLs, file paths, git hashes and
