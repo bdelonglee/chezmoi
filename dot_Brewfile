@@ -63,6 +63,7 @@ brew "taproom"                                # Homebrew TUI (moved to homebrew/
 brew "python@3.12"
 brew "pipx"
 brew "ruff"                                   # Python linter
+brew "uv"                                     # Python envs, `uv run --with pkg` for ad-hoc scripts
 brew "node"
 brew "rustup"                                 # Rust toolchain (PATH set in .zshrc)
 brew "cmake"
@@ -71,6 +72,7 @@ brew "pkgconf"                                # pkg-config, for source builds
 # ---------------------------------------------------- media, docs & images --
 brew "imagemagick"                            # snacks.image conversions
 brew "ghostscript"                            # snacks.image PDF rendering
+brew "poppler"                                # pdftotext -layout, pdfinfo, pdftoppm...
 brew "tectonic"                               # snacks.image LaTeX math
 brew "openimageio"
 brew "ffmpeg"                                 # also used by yt-dlp to merge streams
