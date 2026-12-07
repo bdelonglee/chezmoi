@@ -435,7 +435,7 @@ rex.bind("ctrl+shift+j", "pane.send_key", { key = "down" })           -- config.
 rex.bind("ctrl+shift+k", "pane.send_key", { key = "up" })             -- config.ghostty:31 csi:A
 
 
--- ctrl+h/j/k/l (replaces rex-navigator.nvim's Rex companion, same idea):
+-- ctrl+h/j/k/l (like vim-tmux-navigator, no plugin needed):
 -- in a pane running Neovim the key goes to Neovim, which moves between its own
 -- splits and, at an edge, calls `rex do pane_focus_smart` (see the nvim repo,
 -- lua/config/keymaps.lua). Elsewhere: the smart focus above, sharing its memory.
