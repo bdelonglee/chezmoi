@@ -243,6 +243,80 @@ rex.bind("alt+shift+cmd+right", "pane_move_smart", { direction = "right" })
 rex.bind("alt+shift+cmd+up", "pane_move_smart", { direction = "up" })
 rex.bind("alt+shift+cmd+down", "pane_move_smart", { direction = "down" })
 
+-- Smart pane focus (alt+cmd+arrow). When several panes touch the current one
+-- on that side, go to the one used most recently instead of Rex's pick.
+-- Rex has no focus events, so this keeps its own memory: every alt+cmd+arrow
+-- stamps the pane you leave and the one you land on (clicks and ctrl+h/j/k/l
+-- aren't seen). Nothing remembered yet, or no pane on that side: Rex's own
+-- pane.focus.<dir>. The memory resets when the config reloads.
+local last_used, clock = {}, 0
+local function stamp(block_id)
+  clock = clock + 1
+  last_used[block_id] = clock
+end
+
+local TOUCH = 1e-3 -- tolerance for "edges touch"
+local function touching_neighbours(me, panes, dir)
+  local out = {}
+  for _, o in ipairs(panes) do
+    if o.id ~= me.id then
+      local ok = false
+      if dir == "left" then ok = math.abs(o.x + o.w - me.x) < TOUCH and overlaps(me.y, me.h, o.y, o.h)
+      elseif dir == "right" then ok = math.abs(me.x + me.w - o.x) < TOUCH and overlaps(me.y, me.h, o.y, o.h)
+      elseif dir == "up" then ok = math.abs(o.y + o.h - me.y) < TOUCH and overlaps(me.x, me.w, o.x, o.w)
+      elseif dir == "down" then ok = math.abs(me.y + me.h - o.y) < TOUCH and overlaps(me.x, me.w, o.x, o.w)
+      end
+      if ok then out[#out + 1] = o end
+    end
+  end
+  return out
+end
+
+rex.action{
+  name = "pane_focus_smart",
+  title = "Focus Pane (most recent on that side)",
+  category = "Pane",
+  keywords = "focus pane left right up down recent last previous neighbour",
+  args = { direction = "string" }, -- left, right, up, down
+  run = function(ctx, args)
+    local dir = args.direction
+    stamp(ctx.block_id) -- the pane we leave (also covers arriving by click)
+
+    local target
+    local root = tiled_root_of(ctx.block_id)
+    if root and root.split then
+      local panes = leaves(root)
+      local me
+      for _, p in ipairs(panes) do if p.id == ctx.block_id then me = p end end
+      if me then
+        local candidates = touching_neighbours(me, panes, dir)
+        if #candidates == 1 then
+          target = candidates[1].id
+        else
+          local best, best_t = nil, 0 -- 0: never used, leave the pick to Rex
+          for _, o in ipairs(candidates) do
+            local t = last_used[o.id] or 0
+            if t > best_t then best, best_t = o, t end
+          end
+          if best then target = best.id end
+        end
+      end
+    end
+
+    if target then
+      local _, err = rex.session.focus_block{ block_id = target }
+      if err then error("focus: " .. tostring(err)) end
+      stamp(target)
+    else
+      rex.client.queue("pane.focus." .. dir) -- Rex's own choice
+    end
+  end,
+}
+rex.bind("alt+cmd+left", "pane_focus_smart", { direction = "left" })
+rex.bind("alt+cmd+right", "pane_focus_smart", { direction = "right" })
+rex.bind("alt+cmd+up", "pane_focus_smart", { direction = "up" })
+rex.bind("alt+cmd+down", "pane_focus_smart", { direction = "down" })
+
 -- Normal split + balance. The app's Autobalance Splits setting is off (so
 -- split_full below keeps its 30%), so normal splits balance explicitly.
 -- Closing a pane doesn't rebalance: ctrl+a \ balances by hand.
