@@ -431,6 +431,7 @@ alias fdir='fd --type d'          # find folders by name
 
 # MACOS -------------------------------------------------------------------- #
 alias o='open .'                  # open current folder in Finder
+qs() { open -a "QSpace Pro" "${1:-.}"; }   # open a folder in QSpace Pro: qs [dir]
 alias reveal='open -R'            # reveal a file in Finder
 alias flushdns='sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder'
 alias ip='curl -s https://ifconfig.me; echo'        # public IP
