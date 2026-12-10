@@ -46,6 +46,7 @@ directly.
 | `bdelonglee/raycastNV` | `~/Documents/PROJECTS/DEV/raycast` (Raycast extension dev project) |
 | `bdelonglee/raycast_Timecode` | `~/Documents/PROJECTS/DEV/raycast_timecode` (Raycast extension dev project) |
 | `bdelonglee/raycast_SystemTools` | `~/Documents/PROJECTS/DEV/raycast_system` (Raycast extension dev project) |
+| `bdelonglee/raycast_Rex` | `~/Documents/PROJECTS/DEV/raycast_rex` (Raycast extension dev project) |
 
 Not included: `~/.config/raycast` (extensions cache / AI data, mostly downloaded
 content, not hand-authored config).
