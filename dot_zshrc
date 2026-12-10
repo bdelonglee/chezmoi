@@ -621,18 +621,24 @@ fzf-checkout(){
     fi
 }
 
-# (Bonus) List all awesome-fzf functions
-#List Awesome FZF Functions
-function fzf-awesome-list() {
-if [[ -f $AWESOME_FZF_LOCATION ]]; then
-    selected=$(grep -E "(function fzf-)(.*?)[^(]*" $AWESOME_FZF_LOCATION | sed -e "s/function fzf-//" | sed -e "s/() {//" | grep -v "selected=" | fzf --reverse --prompt="awesome fzf functions > ")
-else
-    echo "awesome fzf not found"
-fi
-    case "$selected" in
-        "");; #don't throw an exit error when we dont select anything
-        *) "fzf-"$selected;;
-    esac
+# killport [port] - fzf over listening TCP ports, kill the selected process(es)
+# Tab selects several, Enter asks to confirm. Only your own processes (no sudo).
+killport() {
+  local lines sel
+  lines=$(lsof +c 0 -nP -iTCP -sTCP:LISTEN 2>/dev/null |
+    awk 'NR>1 { n = split($9, a, ":"); key = a[n] " " $2
+                if (!seen[key]++) printf "%-6s %-7s %-22s %s\n", a[n], $2, $1, $9 }' |
+    sort -n)
+  [[ -z $lines ]] && { echo "No listening ports"; return 1; }
+  sel=$(print -r -- "$lines" | fzf --multi --query "${1:-}" \
+    --header 'PORT   PID     COMMAND                ADDRESS   (Tab: select several, Enter: kill)' \
+    --preview 'ps -o pid,ppid,user,%cpu,%mem,etime,command -p {2}' \
+    --preview-window down:4:wrap) || return
+  local -a pids=(${(u)${(f)"$(print -r -- "$sel" | awk '{print $2}')"}})
+  print -r -- "$sel"
+  read -q "?Kill PID(s) ${pids[*]}? [y/N] " || { echo; return 1; }
+  echo
+  kill "${pids[@]}" && echo "Sent TERM to ${pids[*]} (if still alive: kill -9 <pid>)"
 }
 
 # DOC
