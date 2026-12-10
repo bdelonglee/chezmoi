@@ -469,6 +469,172 @@ alias aeroprev='aerospace list-workspaces --monitor focused --empty no |  aerosp
 # -------------------------------------------------------------------------- #
 # ============================== FZF SUPER CHARGED ========================= #
 
+# FROM AWESOME FZF:
+# Enhanced rm
+function fzf-rm() {
+  if [[ "$#" -eq 0 ]]; then
+    local files
+    files=$(find . -maxdepth 1 -type f | fzf --multi)
+    echo $files | xargs -I '{}' rm {} #we use xargs to capture filenames with spaces in them properly
+  else
+    command rm "$@"
+  fi
+}
+
+# Enhanced man
+# Man without options will use fzf to select a page
+function fzf-man(){
+	MAN="/usr/bin/man"
+	if [ -n "$1" ]; then
+		$MAN "$@"
+		return $?
+	else
+		$MAN -k . | fzf --reverse --preview="echo {1,2} | sed 's/ (/./' | sed -E 's/\)\s*$//' | xargs $MAN" | awk '{print $1 "." $2}' | tr -d '()' | xargs -r $MAN
+		return $?
+	fi
+}
+
+# Eval commands on the fly within fzf
+function fzf-eval(){
+echo | fzf -q "$*" --preview-window=up:99% --preview="eval {q}"
+}
+
+# Search list of your aliases and functions
+function fzf-aliases-functions() {
+    CMD=$(
+        (
+            (alias)
+            (functions | grep "()" | cut -d ' ' -f1 | grep -v "^_" )
+        ) | fzf | cut -d '=' -f1
+    );
+
+    eval $CMD
+}
+
+# File Finder (Open in $EDITOR)
+function fzf-find-files(){
+  local file=$(fzf --multi --reverse) #get file from fzf
+  if [[ $file ]]; then
+    for prog in $(echo $file); #open all the selected files
+    do; $EDITOR $prog; done;
+  else
+    echo "cancelled fzf"
+  fi
+}
+
+# Find Dirs
+function fzf-cd() {
+  local dir
+  dir=$(find ${1:-.} -path '*/\.*' -prune \
+                  -o -type d -print 2> /dev/null | fzf +m) &&
+  cd "$dir"
+  ls
+}
+
+# Find Dirs + Hidden
+function fzf-cd-incl-hidden() {
+  local dir
+  dir=$(find ${1:-.} -type d 2> /dev/null | fzf +m) && cd "$dir"
+  ls
+}
+
+# Change into the directory of the selected file
+function fzf-cd-to-file() {
+   local file
+   local dir
+   file=$(fzf +m -q "$1") && dir=$(dirname "$file") && cd "$dir"
+   ls
+}
+
+# Change to selected parent directory
+function fzf-cd-to-parent() {
+  local declare dirs=()
+  get_parent_dirs() {
+    if [[ -d "${1}" ]]; then dirs+=("$1"); else return; fi
+    if [[ "${1}" == '/' ]]; then
+      for _dir in "${dirs[@]}"; do echo $_dir; done
+    else
+      get_parent_dirs $(dirname "$1")
+    fi
+  }
+  local DIR=$(get_parent_dirs $(realpath "${1:-$PWD}") | fzf-tmux --tac)
+  cd "$DIR"
+  ls
+}
+
+# Search Environment Variables
+function fzf-env-vars() {
+  local out
+  out=$(env | fzf)
+  echo $(echo $out | cut -d= -f2)
+}
+
+# Kill process
+function fzf-kill-processes() {
+  local pid
+  pid=$(ps -ef | sed 1d | fzf -m | awk '{print $2}')
+
+  if [ "x$pid" != "x" ]
+  then
+    echo $pid | xargs kill -${1:-9}
+  fi
+}
+
+# Enhanced Git Status (Open multiple files with tab + diff preview)
+fzf-git-status() {
+    git rev-parse --git-dir > /dev/null 2>&1 || { echo "You are not in a git repository" && return }
+    local selected
+    selected=$(git -c color.status=always status --short |
+        fzf --height 50% "$@" --border -m --ansi --nth 2..,.. \
+        --preview '(git diff --color=always -- {-1} | sed 1,4d; cat {-1}) | head -500' |
+        cut -c4- | sed 's/.* -> //')
+            if [[ $selected ]]; then
+                for prog in $(echo $selected);
+                do; $EDITOR $prog; done;
+            fi
+    }
+
+# Checkout to existing branch or else create new branch
+# Falls back to fuzzy branch selector list powered by fzf if no args.
+# Replacement for both git checkout and git branch commands
+# fzf-checkout - brings up fzf list of existing branches to checkout to on selection
+# fzf-checkout <somenewbranch> - create and checkout to new branch
+# fzf-checkout <someexistingbranchremoteorlocal> - checkout to existing branch
+fzf-checkout(){
+    if git rev-parse --git-dir > /dev/null 2>&1; then
+        if [[ "$#" -eq 0 ]]; then
+            local branches branch
+            branches=$(git branch -a) &&
+            branch=$(echo "$branches" |
+            fzf-tmux -d $(( 2 + $(wc -l <<< "$branches") )) +m) &&
+            git checkout $(echo "$branch" | sed "s/.* //" | sed "s#remotes/[^/]*/##")
+        elif [ `git rev-parse --verify --quiet $*` ] || \
+             [ `git branch --remotes | grep  --extended-regexp "^[[:space:]]+origin/${*}$"` ]; then
+            echo "Checking out to existing branch"
+            git checkout "$*"
+        else
+            echo "Creating new branch"
+            git checkout -b "$*"
+        fi
+    else
+        echo "Can't check out or create branch. Not in a git repo"
+    fi
+}
+
+# (Bonus) List all awesome-fzf functions
+#List Awesome FZF Functions
+function fzf-awesome-list() {
+if [[ -f $AWESOME_FZF_LOCATION ]]; then
+    selected=$(grep -E "(function fzf-)(.*?)[^(]*" $AWESOME_FZF_LOCATION | sed -e "s/function fzf-//" | sed -e "s/() {//" | grep -v "selected=" | fzf --reverse --prompt="awesome fzf functions > ")
+else
+    echo "awesome fzf not found"
+fi
+    case "$selected" in
+        "");; #don't throw an exit error when we dont select anything
+        *) "fzf-"$selected;;
+    esac
+}
+
 # DOC
 
 # Token 	Match type					Description
@@ -525,6 +691,13 @@ alias inv="find ~/* -type f | fzf --tmux 90% --bind 'enter:become(nvim {})' --pr
 
 export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow --exclude .git'
 
+# Ctrl-T, Alt-C and **<Tab> all use fd, so they respect ~/.fdignore (home
+# folders like Library, caches, toolchains) and each repo's .gitignore.
+export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
+export FZF_ALT_C_COMMAND='fd --type d --hidden --follow --exclude .git'
+_fzf_compgen_path() { fd --hidden --follow --exclude .git . "$1"; }
+_fzf_compgen_dir()  { fd --type d --hidden --follow --exclude .git . "$1"; }
+
 export FZF_DEFAULT_OPTS="
    --tmux 80%"
 
@@ -534,14 +707,12 @@ export FZF_COMPLETION_OPTS="--preview 'bat -n --color=always {} 2>/dev/null || t
 # Preview file content using bat (https://github.com/sharkdp/bat)
 export FZF_CTRL_T_OPTS="
   --tmux 80%
-  --walker-skip .git,node_modules,target
   --preview 'bat -n --color=always {}'
   --bind 'ctrl-/:change-preview-window(down|hidden|)'"
 
 # Print tree structure in the preview window
 export FZF_ALT_C_OPTS="
   --tmux 80%
-  --walker-skip .git,node_modules,target
   --preview 'tree -C {}'"
 
 # CTRL-Y to copy the command into clipboard using pbcopy

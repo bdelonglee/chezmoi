@@ -1,0 +1,20 @@
+# Home folders fd skips when searching from ~ (so also fzf Ctrl-T / Alt-C /
+# **<Tab>, and the ff / fdir aliases). A leading / anchors to ~, so a folder
+# with the same name inside a project is still searched. `fd -I` ignores this.
+/Library/
+/Music/
+/.Trash/
+/.cache/
+/.npm/
+/.nx/
+/.local/share/*
+!/.local/share/chezmoi/
+/.local/state/
+/.rustup/
+/.cargo/
+/.tldrc/
+/.pi/agent/install/
+/.vim/
+/.codex/
+/.claude/
+/pyside-env/
