@@ -1,0 +1,12 @@
+{
+  "excludeDirs": [
+    "~/Library",
+    "~/.Trash",
+    "~/.cache",
+    "~/.local/share/nvim",
+    "~/go/pkg",
+    "~/.config/tmux",
+    "~/.vim/bundle",
+    "~/.tmux/plugins"
+  ]
+}
