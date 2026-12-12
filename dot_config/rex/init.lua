@@ -12,6 +12,7 @@ rex.bind("ctrl+a>right", "pane.resize", { amount = 5, direction = "right" }) -- 
 rex.bind("ctrl+a>enter", "pane.move_to_new_tab")                      -- tmux.conf:76
 rex.bind("ctrl+a>,", "client.tab.rename")                             -- tmux.conf:84
 rex.bind("ctrl+a>shift+4", "session.rename")                          -- tmux.conf:86
+rex.bind("ctrl+a>[", "pane.copy_mode.enter")                         -- tmux copy mode (same as cmd+shift+c)
 rex.bind("ctrl+a>alt+-", "pane.balance")                              -- tmux.conf:129
 rex.bind("ctrl+a>alt+\\", "pane.balance")                             -- tmux.conf:130
 
@@ -53,6 +54,44 @@ rex.action{
 }
 rex.bind("ctrl+a>shift+l", "session_last")
 rex.bind("cmd+shift+l", "session_last")
+
+-- Last tab (tmux's prefix + a / last-window): back and forth between the
+-- current tab and the one used before it in this session. Same focus history
+-- as session_last, limited to this session and to other tabs.
+rex.action{
+  name = "tab_last",
+  title = "Go to Last Tab",
+  category = "Tab",
+  keywords = "last previous recent alternate toggle back tab window last-window",
+  run = function(ctx)
+    local view = rex.session.view{}
+    local current
+    for _, w in ipairs(view and view.windows or {}) do
+      for _, layer in ipairs(w.layers or {}) do
+        for _, b in ipairs(layer.blocks or {}) do
+          if b.block_id == ctx.block_id then current = w.window_id end
+        end
+      end
+    end
+    local r, err = rex.call("focus_history.reverse", {
+      session_id = ctx.session_id,
+      not_window_id = current,
+    })
+    if not r then
+      error("focus history unavailable: " .. tostring(err))
+    end
+    if not r.reversed then
+      return false -- no other tab in this session's focus history yet
+    end
+    rex.client.queue("session.select", { session_id = r.session_id, window_id = r.window_id })
+  end,
+}
+
+-- Tabs, tmux style (prefix ctrl+a). Rex's own cmd+t, cmd+1..9, shift+cmd+enter stay.
+rex.bind("ctrl+a>c", "client.tab.new")             -- tmux: c new-window
+rex.bind("ctrl+a>z", "pane.zoom")                  -- tmux: z zoom pane
+rex.bind("ctrl+a>a", "tab_last")                   -- tmux: a last-window
+rex.bind("ctrl+a>shift+7", "client.tab.close")     -- tmux: & kill-window (no confirmation in Rex)
 
 -- Scroll the focused pane without entering copy mode (vim-like).
 -- Shells: scroll Rex's scrollback. pi (full screen, no scrollback): send pi
@@ -366,6 +405,12 @@ rex.bind("cmd+shift+left", "split_balanced", { direction = "left" })
 rex.bind("cmd+shift+right", "split_balanced", { direction = "right" })
 rex.bind("cmd+shift+up", "split_balanced", { direction = "up" })
 rex.bind("cmd+shift+down", "split_balanced", { direction = "down" })
+-- Same splits on the home row (vim keys). These replace the old Ghostty
+-- ctrl+shift+j/k "send down/up" bindings, which did nothing in Rex.
+rex.bind("ctrl+shift+h", "split_balanced", { direction = "left" })
+rex.bind("ctrl+shift+j", "split_balanced", { direction = "down" })
+rex.bind("ctrl+shift+k", "split_balanced", { direction = "up" })
+rex.bind("ctrl+shift+l", "split_balanced", { direction = "right" })
 rex.bind("cmd+d", "split_balanced", { direction = "right" })
 rex.bind("cmd+enter", "split_balanced", { direction = "auto" })
 
@@ -417,6 +462,94 @@ rex.action{
 rex.bind("ctrl+a>shift+-", "split_full", { direction = "down" })    -- ctrl+a _ : full-width pane below
 rex.bind("ctrl+a>shift+\\", "split_full", { direction = "right" })  -- ctrl+a | : full-height pane on the right
 
+-- Floating panes as scratchpads (idea from omerxx's Rex config).
+-- ctrl+a p: new floating pane. ctrl+a m: in a floating pane, minimize it
+-- (its program keeps running); from anywhere else, bring a hidden one back:
+-- directly if there is one, with a picker if there are several, and a new
+-- floating pane if there are none. Rex's own alt+cmd+m / alt+cmd+enter stay.
+local REX_CLI = (os.getenv("REX_BIN_DIR") and (os.getenv("REX_BIN_DIR") .. "/rex"))
+  or (os.getenv("HOME") .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex")
+
+-- Call a server method again 0.4 s later, once the palette has closed (the
+-- app puts focus back on the pane the palette came from when it closes).
+local function call_after_palette(ctx, method, args)
+  rex.exec.start({ "sh", "-c", [[
+    sleep 0.4
+    "$0" api call -s "$1" "$2" "$3" >/dev/null 2>&1
+  ]], REX_CLI, ctx.session_id, method, rex.json.encode(args) }, { detach = true })
+end
+
+-- "nvim · ~/.config/rex" for a floating layer's first pane.
+local function describe_layer(layer)
+  local parts = {}
+  for _, b in ipairs(layer.blocks or {}) do
+    local p = rex.block.call(TERMINAL, "process", { block_id = b.block_id })
+    local fg = p and p.foreground or {}
+    local cwd = (fg.cwd or ""):gsub("^" .. os.getenv("HOME"), "~")
+    parts[#parts + 1] = (fg.name or b.label or "pane") .. " · " .. cwd
+  end
+  return table.concat(parts, "  |  ")
+end
+
+rex.action{
+  name = "float_toggle",
+  title = "Minimize or Restore Floating Pane",
+  category = "Pane",
+  keywords = "floating float scratchpad minimize restore hide show popup",
+  run = function(ctx)
+    local view = rex.session.view{}
+    local window
+    for _, w in ipairs(view and view.windows or {}) do
+      for _, layer in ipairs(w.layers or {}) do
+        for _, b in ipairs(layer.blocks or {}) do
+          if b.block_id == ctx.block_id then window = w end
+        end
+      end
+    end
+    if not window then return false end
+
+    local hidden = {}
+    for _, layer in ipairs(window.layers or {}) do
+      if layer.kind == "floating" then
+        if layer.state == "minimized" then
+          hidden[#hidden + 1] = layer
+        else
+          for _, b in ipairs(layer.blocks or {}) do
+            if b.block_id == ctx.block_id then -- in a visible float: hide it
+              rex.session.set_layer_state{ layer_id = layer.layer_id, state = "minimized" }
+              return "minimized"
+            end
+          end
+        end
+      end
+    end
+
+    if #hidden == 0 then
+      rex.client.queue("pane.new_floating")
+      return "new"
+    end
+
+    local layer_id = hidden[1].layer_id
+    if #hidden > 1 then
+      local items = {}
+      for i, layer in ipairs(hidden) do
+        items[i] = { id = layer.layer_id, title = i .. ": " .. describe_layer(layer), icon = "terminal" }
+      end
+      layer_id = rex.ui.pick{ title = "Restore floating pane", placeholder = "Filter", items = items }
+      if not layer_id then return false end
+    end
+    local args = { layer_id = layer_id, state = "normal", focus = true }
+    rex.session.set_layer_state(args)
+    if #hidden > 1 then
+      args.session_id = ctx.session_id
+      call_after_palette(ctx, "session.set_layer_state", args)
+    end
+    return "restored"
+  end,
+}
+rex.bind("ctrl+a>p", "pane.new_floating")
+rex.bind("ctrl+a>m", "float_toggle")
+
 -- Option+C on macOS types "ç". Send a real Alt+C (ESC c) instead, so fzf's
 -- cd widget (ALT-C) works in zsh.
 rex.action{
@@ -430,9 +563,6 @@ rex.action{
 }
 rex.bind("alt+c", "send_alt_c")
 
--- Ghostty (~/.config/ghostty/config.ghostty); won over WezTerm on these keys
-rex.bind("ctrl+shift+j", "pane.send_key", { key = "down" })           -- config.ghostty:30 csi:B
-rex.bind("ctrl+shift+k", "pane.send_key", { key = "up" })             -- config.ghostty:31 csi:A
 
 
 -- ctrl+h/j/k/l (like vim-tmux-navigator, no plugin needed):
@@ -478,12 +608,22 @@ end
 -- ctrl+a shift+f picks a match, then an action: open (browser, nvim, Finder),
 -- git show, ssh, paste into the pane, or copy.
 local fingers_ok, fingers_err = pcall(function()
-  local dir = (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/rex"
-  dofile(dir .. "/fingers.lua").setup()
+  require("plugins.fingers").setup() -- plugins/fingers.lua
 end)
 if fingers_ok then
   rex.bind("ctrl+a>f", "fingers")
   rex.bind("ctrl+a>shift+f", "fingers_actions")
 else
   rex.log("warn", "fingers not loaded: " .. tostring(fingers_err))
+end
+
+-- Rexessions (omerxx/rexessions, cloned in plugins/ by chezmoi's
+-- run_once_after_21-clone-rexessions.sh, with local preview patches): ctrl+a o
+-- opens a session picker with fzf and a preview of each session's terminal.
+-- Needs fzf, jq and Rex's Remote Control setting.
+local rexessions_ok, rexessions_err = pcall(function()
+  require("plugins.rexessions").setup({ key = "ctrl+a>o", preview = 0.8 }) -- plugins/rexessions/init.lua
+end)
+if not rexessions_ok then
+  rex.log("warn", "rexessions not loaded: " .. tostring(rexessions_err))
 end
