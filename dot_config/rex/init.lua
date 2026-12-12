@@ -574,10 +574,30 @@ local function runs_nvim(p)
   return p and p.name == "nvim"
 end
 
+-- Pickers that use ctrl+j/k to move in their list get ctrl+h/j/k/l too:
+-- sesh (ctrl+a s), found by its program name, and rexessions (ctrl+a o),
+-- found by its pane label (Rex sees only "bash": fzf runs in a pipeline).
+-- Not possible for fzf inside zsh (ctrl+r, alt+c): Rex reports plain "zsh".
+local KEY_OWNERS = { sesh = true }
+local KEY_OWNER_LABELS = { rexessions = true }
+
+local function block_label(block_id)
+  local view = rex.session.view{}
+  for _, w in ipairs(view and view.windows or {}) do
+    for _, layer in ipairs(w.layers or {}) do
+      for _, b in ipairs(layer.blocks or {}) do
+        if b.block_id == block_id then return b.label end
+      end
+    end
+  end
+end
+
 local function editor_running(ctx)
   local process = rex.block.call(TERMINAL, "process", { block_id = ctx.block_id })
   if not process then return false end
   if runs_nvim(process.foreground) then return true end
+  if process.foreground and KEY_OWNERS[process.foreground.name] then return true end
+  if KEY_OWNER_LABELS[block_label(ctx.block_id) or ""] then return true end
   -- A program started from Neovim (e.g. in :terminal) has nvim as an ancestor.
   for _, ancestor in ipairs(process.ancestors or {}) do
     if runs_nvim(ancestor) then return true end
