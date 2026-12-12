@@ -607,13 +607,14 @@ end
 -- Fingers (like tmux-fingers): ctrl+a f lists URLs, file paths, git hashes and
 -- IP addresses visible in the focused pane, and copies the chosen one.
 -- ctrl+a shift+f picks a match, then an action: open (browser, nvim, Finder),
--- git show, ssh, paste into the pane, or copy.
+-- git show, ssh, paste into the pane, or copy. ctrl+a u: URLs only, Enter opens.
 local fingers_ok, fingers_err = pcall(function()
   require("plugins.fingers").setup() -- plugins/fingers.lua
 end)
 if fingers_ok then
   rex.bind("ctrl+a>f", "fingers")
   rex.bind("ctrl+a>shift+f", "fingers_actions")
+  rex.bind("ctrl+a>u", "fingers_urls")
 else
   rex.log("warn", "fingers not loaded: " .. tostring(fingers_err))
 end
@@ -628,3 +629,36 @@ end)
 if not rexessions_ok then
   rex.log("warn", "rexessions not loaded: " .. tostring(rexessions_err))
 end
+
+-- sesh (joshmedeski/sesh, Homebrew): session manager that also lists zoxide
+-- folders and configured sessions (~/.config/sesh/sesh.toml); picking a folder
+-- creates a session there. Used alongside rexessions (ctrl+a o).
+--   ctrl+a s: sesh picker in a floating pane
+-- Not used: sesh last (session_last instead) and sesh url (fingers_urls on
+-- ctrl+a u instead: in Rex, sesh url reads the tab's first pane, not yours).
+-- Adapted from sesh's README (Rex section). Needs Remote Control.
+local SESH = "/opt/homebrew/bin/sesh"
+
+-- Open sesh in a floating pane over the current tab; it closes when sesh exits.
+local function sesh_popup(ctx, args, bounds)
+  local ok, err = rex.session.new_layer{
+    bounds = bounds,
+    focus = true,
+    layout = rex.layout.block{
+      flavor = "com.superlogical.terminal.shell",
+      options = { command = { "env", "SESH_REX_CLIENT=" .. (ctx.client_id or ""), SESH, unpack(args) } },
+    },
+  }
+  if ok == nil then error(err, 0) end
+end
+
+rex.action{
+  name = "sesh_pick",
+  title = "Sesh Picker",
+  category = "Session",
+  keywords = "sesh session switch create zoxide folder project picker",
+  run = function(ctx)
+    sesh_popup(ctx, { "picker" }, { 0.1, 0.1, 0.8, 0.8 })
+  end,
+}
+rex.bind("ctrl+a>s", "sesh_pick")

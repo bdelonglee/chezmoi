@@ -1,0 +1,21 @@
+#:schema https://github.com/joshmedeski/sesh/raw/main/sesh.schema.json
+# sesh: session manager (https://github.com/joshmedeski/sesh)
+# Used from Rex: ctrl+a s opens the picker, ctrl+a u the URL picker
+# (actions in ~/.config/rex/init.lua). Rex sessions are detected
+# automatically in Rex panes (REX_BLOCK set, not inside tmux).
+# The picker lists running sessions, configured sessions and zoxide folders.
+# Picking a folder creates a session there.
+
+[tui]
+show_icons = true
+preview = true          # ctrl+o toggles it
+
+[default_session]
+# Preview for folders (zoxide / configured sessions): a colored listing.
+preview_command = "eza --all --git --icons --color=always --group-directories-first {}"
+
+# Predefined sessions: add [[session]] blocks here, for example:
+# [[session]]
+# name = "rex config"
+# path = "~/.config/rex"
+# startup_command = "nvim init.lua"

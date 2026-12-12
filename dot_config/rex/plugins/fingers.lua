@@ -146,10 +146,18 @@ function M.scan_lines(lines, screen_rows)
 end
 
 -- Show the matches and return the chosen item (with its kind), or nil.
-local function pick_match(ctx, title)
+-- `only` limits the list to one kind of match, e.g. "url".
+local function pick_match(ctx, title, only)
   local items = M.scan_lines(recent_lines(ctx.block_id))
+  if only then
+    local kept = {}
+    for _, it in ipairs(items) do
+      if it.kind == only then kept[#kept + 1] = it end
+    end
+    items = kept
+  end
   if #items == 0 then
-    rex.ui.pick{ title = "Fingers", placeholder = "Nothing found", items = {} }
+    rex.ui.pick{ title = "Fingers", placeholder = only and ("No " .. only .. " found") or "Nothing found", items = {} }
     return nil
   end
   -- The palette only gets its own fields; `kind` stays here.
@@ -288,6 +296,20 @@ function M.setup()
       local it = pick_match(ctx, "Fingers: copy")
       if not it then return false end
       copy(it.id)
+      return it.id
+    end,
+  }
+
+  -- ctrl+a u: URLs only, Enter opens the chosen one in the browser.
+  rex.action{
+    name = "fingers_urls",
+    title = "Fingers: Open URL…",
+    category = "Pane",
+    keywords = "fingers url link open browser web",
+    run = function(ctx)
+      local it = pick_match(ctx, "Fingers: open URL", "url")
+      if not it then return false end
+      ACTIONS.url[1].run(ctx, it) -- Open in browser
       return it.id
     end,
   }

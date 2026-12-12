@@ -20,6 +20,7 @@ brew "zsh-syntax-highlighting"                # sourced in .zshrc
 brew "carapace"                               # Multi-shell argument completer
 brew "zoxide"                                 # Smarter cd
 brew "fzf"                                    # Fuzzy finder
+brew "sesh"                                   # Session manager, zoxide-aware (Rex: ctrl+a s, ctrl+a u)
 brew "fastfetch"                              # System info
 
 # ------------------------------------------------------------------ editors --
