@@ -177,6 +177,10 @@ alias rvr21="python /Users/bdelonglee/Documents/PROJECTS/DEV/rvr21.py"
 
 # -------------------------------------------------------------------------- #
 # ============================== ALIASES =================================== #
+# countf()
+# countfc()
+# countfr()
+# countfrc()
 
 # --- Pretty counters (colors + separators) ----------------------------------
 
@@ -242,6 +246,7 @@ countfrc() {
 
 
 # TMUX --------------------------------------------------------------------- #
+
 # alias tm='tmux'
 alias tmk='tmux kill-server'
 alias tmls='tmux ls | bat'

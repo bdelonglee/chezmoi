@@ -6,6 +6,11 @@
 # The picker lists running sessions, configured sessions and zoxide folders.
 # Picking a folder creates a session there.
 
+# Which multiplexer sesh drives. "auto" picks it from the environment: Rex in
+# a Rex pane, herdr in a herdr pane (terminal UI or desktop app), tmux
+# elsewhere. Other values: "tmux", "herdr", "herdr-app", "rex".
+multiplexer = "auto"
+
 [tui]
 show_icons = true
 preview = true          # ctrl+o toggles it
