@@ -93,6 +93,7 @@ rex.bind("ctrl+a>z", "pane.zoom")                  -- tmux: z zoom pane
 rex.bind("ctrl+a>a", "tab_last")                   -- tmux: a last-window
 rex.bind("ctrl+a>shift+7", "client.tab.close")     -- tmux: & kill-window (no confirmation in Rex)
 rex.bind("ctrl+a>t", "client.toolbar.reveal")      -- show the auto-hidden toolbar/tabs (same as alt+cmd+t)
+rex.bind("ctrl+a>w", "pane.go_to")                -- tmux: w choose-tree; Go to Anything (same as cmd+p)
 
 -- Scroll the focused pane without entering copy mode (vim-like).
 -- Shells: scroll Rex's scrollback. pi (full screen, no scrollback): send pi
