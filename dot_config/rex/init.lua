@@ -683,3 +683,51 @@ rex.action{
   end,
 }
 rex.bind("ctrl+a>s", "sesh_pick")
+
+-- Program Resume: what comes back in a pane after a Rex server restart (reboot).
+-- pi, Claude Code, Codex... have built-in rules. Check with `rex config check`.
+local HOME = os.getenv("HOME")
+local STATE = os.getenv("XDG_STATE_HOME") or (HOME .. "/.local/state")
+
+-- Neovim, via the nvim-osc7577 plugin (nvim repo, lua/plugins/osc7577.lua): it
+-- reports `nvim -S <session file>`. Trusted only for its own session folder,
+-- since -S runs the file as a script.
+rex.set("resume.trust.nvim", {
+  command = { "nvim", "-S", rex.match.under(STATE .. "/nvim/osc7577") },
+  flags = { ["-S"] = { "drop", values = 1 } },
+})
+
+-- Programs that don't report: `detect` reruns the same command line in the
+-- same folder. Based on ken3ypa/rex-resume-rules (flags that could run
+-- arbitrary code are left out, so a command using them isn't resumed).
+rex.set("resume.trust.lazygit", { command = { "lazygit" }, detect = true, flags = {
+  ["--debug"] = "keep", ["-d"] = "keep",
+  ["--filter"] = { "keep", values = 1 }, ["-f"] = { "keep", values = 1 },
+  ["--screen-mode"] = { "keep", values = 1 }, ["-sm"] = { "keep", values = 1 },
+} })
+rex.set("resume.trust.btop", { command = { "btop" }, detect = true, flags = {
+  ["--low-color"] = "keep", ["-l"] = "keep", ["--utf-force"] = "keep",
+  ["--preset"] = { "keep", values = 1 }, ["-p"] = { "keep", values = 1 },
+  ["--update"] = { "keep", values = 1 }, ["-u"] = { "keep", values = 1 },
+} })
+rex.set("resume.trust.htop", { command = { "htop" }, detect = true, flags = {
+  ["-d"] = { "keep", values = 1 }, ["--delay"] = { "keep", values = 1 },
+  ["-F"] = { "keep", values = 1 }, ["--filter"] = { "keep", values = 1 },
+  ["-s"] = { "keep", values = 1 }, ["--sort-key"] = { "keep", values = 1 },
+  ["-t"] = "keep", ["--tree"] = "keep",
+  ["-u"] = { "keep", values = 1 }, ["--user"] = { "keep", values = 1 },
+} })
+rex.set("resume.trust.spf", { command = { "spf" }, detect = true }) -- superfile
+-- ssh to any host (no remote command; -o/-F left out: ProxyCommand).
+rex.set("resume.trust.ssh", { command = { "ssh", rex.match.any }, detect = true, flags = {
+  ["-4"] = "keep", ["-6"] = "keep", ["-A"] = "keep", ["-N"] = "keep",
+  ["-T"] = "keep", ["-t"] = "keep",
+  ["-D"] = { "keep", values = 1 }, ["-i"] = { "keep", values = 1 },
+  ["-J"] = { "keep", values = 1 }, ["-L"] = { "keep", values = 1 },
+  ["-l"] = { "keep", values = 1 }, ["-p"] = { "keep", values = 1 },
+  ["-R"] = { "keep", values = 1 },
+} })
+-- tail -f / -F of a file in your home folder.
+rex.set("resume.trust.tail", { command = { "tail", rex.match.under(HOME) }, detect = true, flags = {
+  ["-f"] = "keep", ["-F"] = "keep", ["-n"] = { "keep", values = 1 },
+} })
