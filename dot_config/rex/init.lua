@@ -659,6 +659,10 @@ end
 -- ctrl+a u instead: in Rex, sesh url reads the tab's first pane, not yours).
 -- Adapted from sesh's README (Rex section). Needs Remote Control.
 local SESH = "/opt/homebrew/bin/sesh"
+-- The popup runs without a login shell (shell = "none", much faster), so sesh
+-- gets an explicit PATH: Homebrew (zoxide, eza for previews) + the rex binary.
+local SESH_PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:" .. os.getenv("HOME")
+  .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS"
 
 -- Open sesh in a floating pane over the current tab; it closes when sesh exits.
 local function sesh_popup(ctx, args, bounds)
@@ -667,7 +671,10 @@ local function sesh_popup(ctx, args, bounds)
     focus = true,
     layout = rex.layout.block{
       flavor = "com.superlogical.terminal.shell",
-      options = { command = { "env", "SESH_REX_CLIENT=" .. (ctx.client_id or ""), SESH, unpack(args) } },
+      options = {
+        command = { "/usr/bin/env", "PATH=" .. SESH_PATH, "SESH_REX_CLIENT=" .. (ctx.client_id or ""), SESH, unpack(args) },
+        shell = "none",
+      },
     },
   }
   if ok == nil then error(err, 0) end
