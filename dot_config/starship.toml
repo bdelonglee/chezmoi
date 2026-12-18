@@ -23,10 +23,28 @@ $character\
 """
 # $username\
 
-# Theme switch: 'mellifluous', 'kanagawa' or 'rosepine' (previous theme, rollback).
-# Keep in sync with Rex and Neovim (~/.config/nvim/lua/plugins/colorscheme.lua).
+# Theme switch: 'tokyonight', 'rosepine' (previous palette, rollback), 'mellifluous'
+# or 'kanagawa'. Keep in sync with Rex and Neovim
+# (~/.config/nvim/lua/plugins/colorscheme.lua).
 palette = 'rosepine'
 add_newline = true
+
+# Tokyo Night, colors from folke/tokyonight.nvim (shared by night and storm).
+# background = storm bg, to match the Rex theme (tokyo-night-storm).
+[palettes.tokyonight]
+foreground = '#c0caf5'   # fg
+background = '#24283b'   # bg (storm)
+current_line = '#3b4261' # fg_gutter: separators, visible on the storm bg
+primary = '#1f2335'      # bg_dark (storm): text on colored blocks
+box = '#414868'          # terminal_black
+blue = '#7aa2f7'
+cyan = '#7dcfff'
+green = '#9ece6a'
+orange = '#ff9e64'
+pink = '#ff007c'         # magenta2
+purple = '#bb9af7'       # magenta
+red = '#f7768e'
+yellow = '#e0af68'
 
 # Mellifluous (dark, neutral gray), colors from ramojus/mellifluous.nvim and
 # its Ghostty theme. Same keys as the other palettes.

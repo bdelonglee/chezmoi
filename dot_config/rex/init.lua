@@ -55,6 +55,13 @@ rex.action{
 rex.bind("ctrl+a>shift+l", "session_last")
 rex.bind("cmd+shift+l", "session_last")
 
+-- Font size of ALL panes: changes the saved Terminal Font Size setting (one
+-- step = 0.5 pt), unlike cmd+/cmd- (client.font.*), a temporary zoom.
+-- cmd+shift+0 goes back to my usual size.
+rex.bind("cmd+shift+=", "client.setting.terminal.typography.size", { increase = 1 })
+rex.bind("cmd+shift+-", "client.setting.terminal.typography.size", { decrease = 1 })
+rex.bind("cmd+shift+0", "client.setting.terminal.typography.size", { value = 17.5 })
+
 -- Last tab (tmux's prefix + a / last-window): back and forth between the
 -- current tab and the one used before it in this session. Same focus history
 -- as session_last, limited to this session and to other tabs.
