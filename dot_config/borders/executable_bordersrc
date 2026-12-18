@@ -1,0 +1,19 @@
+#!/bin/bash
+# JankyBorders (brew service "borders"): border around the focused window.
+# Colors are 0xAARRGGBB. Apply after editing: brew services restart borders
+#
+# ROLLBACK to the previous setup (borders' built-in defaults, thin light gray):
+#   rm ~/.config/borders/bordersrc && brew services restart borders
+#
+# Other colors tried: Rosé Pine iris 0xffc4a7e7, gold 0xfff6c177, rose 0xffebbcba, love 0xffeb6f92,
+# foam 0xff9ccfd8; Tokyo Night blue 0xff7aa2f7, cyan 0xff7dcfff, orange 0xffff9e64;
+# gradient(top_left=0xffc4a7e7,bottom_right=0xff9ccfd8).
+# Test live without editing: borders active_color=0xff...
+options=(
+  style=round
+  width=2.0
+  hidpi=on
+  active_color=0xffff9e64   # Tokyo Night orange
+  inactive_color=0x00000000 # no border on unfocused windows
+)
+borders "${options[@]}"
