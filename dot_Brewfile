@@ -43,6 +43,7 @@ brew "jq"                                     # JSON processor
 brew "fdupes"                                 # Find duplicate files
 brew "superfile"                              # TUI file manager (spf)
 brew "rsync"
+brew "lazyrsync"                              # TUI for rsync
 brew "sevenzip"                               # 7z archives (used by `x` in .zshrc)
 brew "chezmoi"                                # Dotfiles
 

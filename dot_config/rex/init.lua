@@ -732,6 +732,9 @@ rex.set("resume.trust.htop", { command = { "htop" }, detect = true, flags = {
   ["-u"] = { "keep", values = 1 }, ["--user"] = { "keep", values = 1 },
 } })
 rex.set("resume.trust.spf", { command = { "spf" }, detect = true }) -- superfile
+-- lazyrsync TUI only (bare command): its `run` subcommand would start a sync
+-- again, so it is not part of the pattern and isn't resumed.
+rex.set("resume.trust.lazyrsync", { command = { "lazyrsync" }, detect = true })
 -- ssh to any host (no remote command; -o/-F left out: ProxyCommand).
 rex.set("resume.trust.ssh", { command = { "ssh", rex.match.any }, detect = true, flags = {
   ["-4"] = "keep", ["-6"] = "keep", ["-A"] = "keep", ["-N"] = "keep",
