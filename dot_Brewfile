@@ -100,6 +100,7 @@ cask "thaw"                                   # Menu bar manager
 cask "ghostty"
 cask "wezterm"
 cask "flowvision"                             # Image viewer
+cask "folia-files"                            # File manager (side-by-side panels)
 cask "sf-symbols"
 cask "qlmarkdown"                             # Quick Look: Markdown
 cask "syntax-highlight"                       # Quick Look: source files
