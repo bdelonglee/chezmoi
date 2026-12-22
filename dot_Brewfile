@@ -15,6 +15,7 @@ tap "nikitabobko/tap", trusted: true
 # -------------------------------------------------------- shell & terminal --
 brew "tmux"                                   # Terminal multiplexer
 brew "morantron/tmux-fingers/tmux-fingers"    # tmux plugin: copy hints
+brew "libyaml"                                # needed by tmux-fingers (not declared: brew cleanups removed it)
 brew "zsh-autosuggestions"                    # sourced in .zshrc
 brew "zsh-syntax-highlighting"                # sourced in .zshrc
 brew "carapace"                               # Multi-shell argument completer
