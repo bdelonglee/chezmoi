@@ -11,7 +11,7 @@
 # Test live without editing: borders active_color=0xff...
 options=(
   style=round
-  width=2.0
+  width=6
   hidpi=on
   active_color=0xffff9e64   # Tokyo Night orange
   inactive_color=0x00000000 # no border on unfocused windows

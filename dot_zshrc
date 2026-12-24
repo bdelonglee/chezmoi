@@ -470,6 +470,42 @@ bindkey "^[[F" forward-word
 alias aeronext='aerospace workspace --wrap-around next'
 alias aeroprev='aerospace list-workspaces --monitor focused --empty no |  aerospace workspace --wrap-around prev'
 
+# borders: focused-window border (JankyBorders brew service, ~/.config/borders/bordersrc)
+#   borders        toggle on/off (same script as AeroSpace: alt-shift-; then b)
+#   borders 8      set the width (applied live if on; only saved if off)
+# Width changes are not re-added to chezmoi: run `chezmoi re-add` when happy.
+# The real program stays reachable as `command borders`.
+unalias borders 2>/dev/null   # old alias, or rld-zsh fails to define the function
+borders() {
+  local rc=~/.config/borders/bordersrc
+  if (( $# == 0 )); then
+    ~/.config/aerospace/borders-toggle.sh >/dev/null 2>&1
+    if brew services list | grep -q '^borders[[:space:]]*started'; then
+      echo "borders: on"
+    else
+      echo "borders: off"
+    fi
+    return
+  fi
+  if [[ $# -ne 1 || ! $1 =~ '^[0-9]+([.][0-9]+)?$' ]]; then
+    print -u2 "usage: borders           toggle the window border on/off"
+    print -u2 "       borders <width>   set the width, e.g. borders 8 or borders 6.5"
+    return 1
+  fi
+  local old=$(sed -nE 's/^[[:space:]]*width=([0-9.]+).*/\1/p' $rc)
+  if [[ -z $old ]]; then
+    print -u2 "borders: no width= line in $rc"
+    return 1
+  fi
+  sed -i '' -E "s/^([[:space:]]*width=)[0-9.]+/\1$1/" $rc
+  if pgrep -xq borders; then
+    command borders width=$1   # live update of the running instance
+    echo "width: $old → $1 (applied)"
+  else
+    echo "width: $old → $1 (saved, borders is off)"
+  fi
+}
+
 
 # -------------------------------------------------------------------------- #
 # ============================== FZF SUPER CHARGED ========================= #
