@@ -107,17 +107,14 @@ alias rvr21="python /Users/bdelonglee/Documents/PROJECTS/DEV/rvr21.py"
   setopt appendhistory
   # Record timestamp of each command (helpful for auditing)
   setopt extendedhistory
-  # sharehistory is OFF on purpose: it live-merges every other session's
-  # commands into this session's in-memory history, which is what up/down
-  # arrow walks. Without it, up/down arrow only shows THIS pane/shell's own
-  # commands. Everything still lands in $HISTFILE (see incappendhistory
-  # below), so global search (fzf Ctrl-R) still covers every session.
-  # setopt sharehistory
-  # Incrementally append to the history file as each command runs, rather
-  # than waiting until the shell exits. This is what keeps $HISTFILE (and
-  # therefore Ctrl-R's global search) up to date across all sessions, even
-  # though sharehistory is off.
-  setopt incappendhistory
+  # GLOBAL history: sharehistory appends each command to $HISTFILE as it runs
+  # and imports the other panes' new commands at every prompt. zsh's history
+  # list is therefore global: up/down arrows, fzf Ctrl-R and autosuggestions
+  # see every pane. (fzf Ctrl-R reads this in-memory list, not the file.)
+  # incappendhistory must stay off with sharehistory (zshoptions man page).
+  # LOCAL (this pane only) history is separate: Ctrl-P/Ctrl-N, see
+  # "PANE HISTORY" in the SHORTCUTS section.
+  setopt sharehistory
   # Running a command again drops its older copy (covers consecutive dups too)
   setopt hist_ignore_all_dups
   # When history is full, drop duplicates first
@@ -474,6 +471,76 @@ alias -g G='| grep'
 # SHORTCUTS ---------------------------------------------------------------- #
 bindkey "^[[H" backward-word
 bindkey "^[[F" forward-word
+# Autosuggestions from the home row (insert mode): Ctrl-Y accepts the whole
+# suggestion ("yes", as in Vim completion), Ctrl-F accepts one word (forward).
+bindkey -M viins '^Y' autosuggest-accept
+bindkey -M viins '^F' forward-word
+
+# PANE HISTORY (local) ----------------------------------------------------- #
+# Ctrl-R, up/down arrows (and j/k in normal mode): GLOBAL history, every pane
+#   (sharehistory, see the history options).
+# Ctrl-P / Ctrl-N (insert and normal mode): LOCAL history, this pane's
+#   commands only, filtered by what is typed before the cursor (prefix search;
+#   Ctrl-N past the newest match gives back what was typed).
+# One file per Rex pane: ~/.local/state/zsh/pane-history/<REX_BLOCK>. Rex keeps
+# pane ids across restarts, so a restored pane gets its local history back.
+# Last 5000 commands per pane, no duplicates; files unused for 180 days are
+# deleted. Outside Rex (no REX_BLOCK): this shell's commands only, not saved.
+# ZSH_PANEHIST_DIR overrides the folder (used for tests).
+typeset -g  _PANEHIST_DIR=${ZSH_PANEHIST_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/zsh/pane-history}
+typeset -g  _PANEHIST_FILE=""
+typeset -gi _PANEHIST_MAX=5000
+typeset -ga _panehist               # oldest first
+if [[ -n $REX_BLOCK ]]; then
+  mkdir -p -m 700 -- $_PANEHIST_DIR
+  _PANEHIST_FILE=$_PANEHIST_DIR/${REX_BLOCK//[^A-Za-z0-9_-]/_}
+  # one entry per line, zsh-quoted ($'...\n...' for multi-line commands)
+  [[ -r $_PANEHIST_FILE ]] && _panehist=( ${(Q)${(f)"$(<$_PANEHIST_FILE)"}} )
+  rm -f -- $_PANEHIST_DIR/*(N.m+180)
+fi
+
+# zshaddhistory hook: record the command locally. Always returns 0, so the
+# command still goes to the global history as usual.
+_panehist_add() {
+  local cmd=${1%%$'\n'}
+  [[ -z ${cmd//[[:space:]]/} || $cmd == ' '* ]] && return 0  # histignorespace
+  _panehist=( ${_panehist:#${(b)cmd}} "$cmd" )
+  (( $#_panehist > _PANEHIST_MAX )) && _panehist=( "${(@)_panehist[-_PANEHIST_MAX,-1]}" )
+  [[ -n $_PANEHIST_FILE ]] && print -rl -- ${(q+)_panehist} >| $_PANEHIST_FILE
+  return 0
+}
+autoload -Uz add-zsh-hook
+add-zsh-hook zshaddhistory _panehist_add
+
+# Ctrl-P / Ctrl-N widgets: walk _panehist, keeping entries that start with the
+# text typed before the first press.
+_panehist_move() {   # $1: -1 older, 1 newer
+  local i
+  if [[ $LASTWIDGET != panehist-(up|down) ]]; then
+    typeset -g _ph_prefix=$LBUFFER _ph_typed=$BUFFER
+    typeset -gi _ph_idx=$(( $#_panehist + 1 ))
+  fi
+  i=$_ph_idx
+  while true; do
+    (( i += $1 ))
+    if (( i < 1 )); then zle beep; return 0; fi        # no older match
+    if (( i > $#_panehist )); then                      # back to what was typed
+      _ph_idx=$(( $#_panehist + 1 )); BUFFER=$_ph_typed; CURSOR=$#BUFFER; return 0
+    fi
+    if [[ $_panehist[i] == ${(b)_ph_prefix}* && $_panehist[i] != $BUFFER ]]; then
+      _ph_idx=$i; BUFFER=$_panehist[i]; CURSOR=$#BUFFER; return 0
+    fi
+  done
+}
+panehist-up()   { _panehist_move -1 }
+panehist-down() { _panehist_move 1 }
+zle -N panehist-up
+zle -N panehist-down
+ZSH_AUTOSUGGEST_CLEAR_WIDGETS+=(panehist-up panehist-down)  # no gray text while browsing (names must not start with _: autosuggestions ignores those)
+bindkey -M viins '^P' panehist-up
+bindkey -M viins '^N' panehist-down
+bindkey -M vicmd '^P' panehist-up
+bindkey -M vicmd '^N' panehist-down
 
 # AEROSPACE ALIAS ---------------------------------------------------------- #
 alias aeronext='aerospace workspace --wrap-around next'
