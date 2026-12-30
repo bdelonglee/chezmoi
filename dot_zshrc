@@ -31,6 +31,8 @@ eval "$(starship init zsh)"
 
 source /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh
 eval "$(fzf --zsh)"
+# Terminal color charts: showcolors16, showcolors256 [bg|fg]
+[[ -r ~/.config/mytools/colors.sh ]] && source ~/.config/mytools/colors.sh
 
 
 # FIX COMPDEF ERROR ON STARTUP
@@ -238,6 +240,23 @@ countfrc() {
   local n
   n=$(find "$p" -type f 2>/dev/null | wc -l | tr -d ' ')
   _count_only "$n"
+}
+
+# countmatrix [dir]: screensaver loop: the file count of DIR (countf) for 1 s,
+# then cmatrix for 4 s, again and again. Ctrl-C (or q in cmatrix) stops it.
+# timeout exits 124 only when it stopped cmatrix itself: anything else means
+# cmatrix was quit, so the loop ends. -f keeps cmatrix in the foreground, so it
+# reads the keyboard and gets Ctrl-C directly.
+countmatrix() {
+  local dir=${1:-.}
+  while true; do
+    clear
+    countf "$dir"
+    sleep 1 || break
+    timeout -f -s INT 4 cmatrix
+    (( $? == 124 )) || break
+  done
+  clear
 }
 
 
