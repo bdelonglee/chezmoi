@@ -259,6 +259,35 @@ countmatrix() {
   clear
 }
 
+# every N CMD...: rerun CMD every N seconds (decimals allowed), like `watch` but
+# inside zsh, so functions and aliases work. Quote pipes or several commands:
+#   every 5 countf      every 2 'ls *.exr | wc -l'
+# Header: interval and command, then start time, running time, current time and
+# run number. Ctrl-C stops it.
+every() {
+  if (( $# < 2 )) || [[ ! $1 =~ '^[0-9]+([.][0-9]+)?$' ]]; then
+    print -u2 "usage: every SECONDS COMMAND...   e.g. every 5 countf, every 2 'ls *.exr | wc -l'"
+    return 1
+  fi
+  zmodload zsh/datetime
+  local interval=$1 cmd="${*:2}" started=$EPOCHSECONDS start_clock elapsed cols run=0
+  local dim=$'\e[2m' bold=$'\e[1m' reset=$'\e[0m'
+  strftime -s start_clock '%H:%M:%S' $started
+  while true; do
+    (( run++ ))
+    elapsed=$(( EPOCHSECONDS - started ))
+    clear
+    print -r -- "${bold}every ${interval}s${reset} · ${cmd}"
+    printf '%sstarted %s · running %d:%02d:%02d · now %s · run #%d%s\n' "$dim" "$start_clock" \
+      $(( elapsed / 3600 )) $(( elapsed % 3600 / 60 )) $(( elapsed % 60 )) \
+      "$(strftime '%H:%M:%S' $EPOCHSECONDS)" $run "$reset"
+    cols=${COLUMNS:-80}
+    print -r -- "${dim}${(l:$cols::─:)}${reset}"
+    eval "$cmd"
+    sleep $interval || break
+  done
+}
+
 
 
 # TMUX --------------------------------------------------------------------- #
